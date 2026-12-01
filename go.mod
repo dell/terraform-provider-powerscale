@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+
 module terraform-provider-powerscale
 
 go 1.26.0
