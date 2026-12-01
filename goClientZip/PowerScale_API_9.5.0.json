@@ -64623,7 +64623,8 @@
         },
         "zone_id": {
           "description": "Specifies the access zone ID on the system.",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       },
       "type": "object"
@@ -84316,7 +84317,8 @@
         },
         "zone_id": {
           "description": "Specifies the access zone ID on the system.",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       },
       "type": "object"
@@ -84482,7 +84484,8 @@
         },
         "zone_id": {
           "description": "Specifies the access zone ID on the system.",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       },
       "type": "object"
