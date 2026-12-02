@@ -38,7 +38,7 @@ func AccessZoneDetailMapper(ctx context.Context, az *powerscale.V3ZoneExtended) 
 	err := CopyFields(ctx, az, &model)
 	model.IfsRestricted, _ = GetAuthAccessKeyObjects(az.IfsRestricted)
 	// These need to be done manually because of the linter
-	model.ZoneID = types.Int64Value(int64(*az.ZoneId))
+	model.ZoneID = types.Int64Value(*az.ZoneId)
 	model.ID = types.StringValue(*az.Id)
 	if err != nil {
 		return model, err
@@ -52,7 +52,7 @@ func AccessZoneResourceDetailMapper(ctx context.Context, az *powerscale.V3ZoneEx
 	err := CopyFields(ctx, az, &model)
 	model.IfsRestricted, _ = GetAuthAccessKeyObjects(az.IfsRestricted)
 	// These need to be done manually because of the linter
-	model.ZoneID = types.Int64Value(int64(*az.ZoneId))
+	model.ZoneID = types.Int64Value(*az.ZoneId)
 	model.ID = types.StringValue(*az.Id)
 	if err != nil {
 		return model, err
@@ -174,7 +174,7 @@ func QueryZoneNameByID(ctx context.Context, client *client.Client, zoneID int64)
 		return "", err
 	}
 	for _, zone := range zones.Zones {
-		if int64(*zone.ZoneId) == (zoneID) {
+		if *zone.ZoneId == zoneID {
 			return *zone.Name, nil
 		}
 	}
