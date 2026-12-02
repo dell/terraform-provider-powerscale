@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc., or its subsidiaries. All Rights Reserved.
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
@@ -25,6 +25,7 @@ import (
 
 	"github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
@@ -590,3 +591,29 @@ resource "powerscale_user_mapping_rules" "mapping_rule_test" {
 	zone = "invalidMappingUserZone"
 }
 `
+
+func TestUpdateLookupMappingUsersStateZidAboveInt32(t *testing.T) {
+	// System zones such as AvVendor use IDs above the int32 range (0xFFFFFFFE).
+	avVendorID := int64(4294967294)
+	avVendorName := "AvVendor"
+	if FunctionMocker != nil {
+		FunctionMocker.UnPatch()
+	}
+	FunctionMocker = mockey.Mock(helper.GetLookupMappingUsers).Return([]powerscale.V1MappingUsersLookupMappingItem{{
+		Zid:  &avVendorID,
+		Zone: &avVendorName,
+		User: &powerscale.V1MappingUsersLookupMappingItemUser{Name: "root"},
+	}}, nil).Build()
+	defer FunctionMocker.UnPatch()
+
+	plan := models.UserMappingRulesResourceModel{
+		Zone:             types.StringValue(avVendorName),
+		TestMappingUsers: []models.UserMappingMemberItem{{Name: types.StringValue("root")}},
+	}
+	diags := helper.UpdateLookupMappingUsersState(context.Background(), nil, &plan)
+	assert.False(t, diags.HasError())
+	assert.Len(t, plan.TestMappingUserResults.Elements(), 1)
+	result := plan.TestMappingUserResults.Elements()[0].(types.Object).Attributes()
+	assert.Equal(t, types.Int64Value(avVendorID), result["zid"])
+	assert.Equal(t, types.StringValue(avVendorName), result["zone"])
+}

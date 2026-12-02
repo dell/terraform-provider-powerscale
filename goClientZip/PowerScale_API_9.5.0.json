@@ -17645,7 +17645,8 @@
           "description": "Numeric ID of the access zone which contains this SMB share",
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       },
       "required": [
@@ -18752,7 +18753,8 @@
           "description": "Specifies the zone ID of the access zone that is serving the request.",
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "zone_id": {
           "description": "Specifies the name of the access zone that is serving the request.",
@@ -35027,7 +35029,8 @@
         "zid": {
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "zone": {
           "maxLength": 255,
@@ -44305,7 +44308,8 @@
           "description": "Specifies the zone ID of the access zone that is serving the request.",
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "zone_id": {
           "description": "Specifies the name of the access zone that is serving the request.",
@@ -48180,7 +48184,8 @@
         "zid": {
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "zone": {
           "maxLength": 255,
@@ -57800,7 +57805,8 @@
         },
         "zid": {
           "description": "Numeric ID of the access zone which contains this SMB share",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       },
       "required": [
@@ -80166,7 +80172,8 @@
           "description": "Numeric ID of the access zone which contains this SMB share",
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       },
       "required": [
@@ -93567,7 +93574,8 @@
           "description": "Numeric ID of the access zone which contains this SMB share",
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       },
       "required": [
@@ -96303,7 +96311,8 @@
           "description": "Zone ID.",
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "zone_name": {
           "description": "The zone name.",
@@ -104973,7 +104982,8 @@
           "description": "Numeric ID of the access zone which contains this SMB share",
           "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       },
       "required": [
