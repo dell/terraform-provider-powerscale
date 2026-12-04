@@ -52,7 +52,7 @@ The Terraform Provider for Dell PowerScale is released and licensed under the MP
 
 | **Terraform Provider** | **PowerScale Version** | **OS**                    | **Terraform**               | **Golang** |
 |------------------------|:-----------------------|:--------------------------|-----------------------------|------------|
-| v1.8.4                 |  9.16 <br> 9.15           | ubuntu22.04 <br>  rhel9.x |    1.13.x <br> 1.14.x <br> 1.15.x | 1.26       |
+| v1.8.4                 |  9.16 <br> 9.15 <br> 9.14 | ubuntu22.04 <br>  rhel9.x |    1.13.x <br> 1.14.x <br> 1.15.x | 1.26       |
 
 ## List of DataSources in Terraform Provider for Dell PowerScale
 
