@@ -17,10 +17,11 @@ limitations under the License.
 
 # v1.8.4 (Unreleased)
 ## Release Summary
-This release adds support for PowerScale OneFS 9.16, 9.15 and 9.14 and fixes a SyncIQ rule regression.
+This release adds support for PowerScale OneFS 9.16, 9.15 and 9.14, and fixes a SyncIQ rule regression and zone ID decoding above the int32 range.
 
 ## Bug Fixes
 * Fixed "Provider produced inconsistent result" when adding rules to existing `powerscale_synciq_rules` lists (terraform-plugin-framework v1.17.0, `UseNonNullStateForUnknown`)
+* Fixed access zone, SMB share and user mapping operations failing when OneFS reports a zone ID above the int32 range (for example the AvVendor zone)
 
 ## Enhancements
 * Added support for the PowerScale 9.16
