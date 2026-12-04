@@ -15,6 +15,17 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 
+# v1.8.4 (Unreleased)
+## Release Summary
+This release adds support for PowerScale OneFS 9.16 and fixes a SyncIQ rule regression.
+
+## Bug Fixes
+* Fixed "Provider produced inconsistent result" when adding rules to existing `powerscale_synciq_rules` lists (terraform-plugin-framework v1.17.0, `UseNonNullStateForUnknown`)
+
+## Enhancements
+* Added support for the PowerScale 9.16
+* Added a guide for managing credentials (HashiCorp Vault) and protecting Terraform state
+
 # v1.8.3 (Sep 30, 2026)
 ## Release Summary
 This release addresses bug fixes and security vulnerabilities to improve stability and user experience for Dell PowerScale.
