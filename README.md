@@ -214,7 +214,7 @@ Create a file called `main.tf` in your workspace with the following contents
 terraform {
   required_providers {
     powerscale = { 
-      version = "1.8.3"
+      version = "1.8.4"
       source = "registry.terraform.io/dell/powerscale"
     }
   }

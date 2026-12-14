@@ -15,19 +15,21 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 
-# v1.8.4 (Unreleased)
+# v1.8.4 (Dec 14, 2026)
 ## Release Summary
-This release adds support for PowerScale OneFS 9.16, 9.15 and 9.14, and fixes a SyncIQ rule regression and zone ID decoding above the int32 range.
+This release adds support for PowerScale OneFS 9.16, 9.15 and 9.14, fixes a SyncIQ rule regression, a namespace ACL regression and zone ID decoding above the int32 range, and addresses security vulnerabilities.
 
 ## Bug Fixes
 * Fixed "Provider produced inconsistent result" when adding rules to existing `powerscale_synciq_rules` lists (terraform-plugin-framework v1.17.0, `UseNonNullStateForUnknown`)
 * Fixed access zone, SMB share and user mapping operations failing when OneFS reports a zone ID above the int32 range (for example the AvVendor zone)
+* Fixed "Provider produced inconsistent result after apply" for `powerscale_namespace_acl` when `acl_custom` uses alias access-right names or a non-canonical `inherit_flags` order (regression in v1.8.3, [dell-terraform-providers#67](https://github.com/dell/dell-terraform-providers/issues/67))
+* Fixed BlackDuck security vulnerabilities by updating Go dependencies (`go-jose/v4` v4.1.9, `otel` v1.47.0, `golang.org/x/net` v0.61.0, `golang.org/x/text` v0.44.0, `go-git/v5` v5.19.3)
 
 ## Enhancements
 * Added support for the PowerScale 9.16
 * Added support for the PowerScale 9.15
 * Added support for the PowerScale 9.14
-* Added a guide for managing credentials (HashiCorp Vault) and protecting Terraform state
+* Updated `terraform-plugin-framework` to v1.17.0
 
 # v1.8.3 (Sep 30, 2026)
 ## Release Summary
