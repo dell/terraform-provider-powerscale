@@ -1,19 +1,4 @@
-/*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
-
-Licensed under the Mozilla Public License Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://mozilla.org/MPL/2.0/
-
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-*/
+// Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 
 package helper
 
@@ -105,7 +90,7 @@ func siqRuleResSchemaSingle() schema.NestedAttributeObject {
 				Description:         "Description of this performance rule.",
 				MarkdownDescription: "Description of this performance rule.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 			"enabled": schema.BoolAttribute{
@@ -114,7 +99,7 @@ func siqRuleResSchemaSingle() schema.NestedAttributeObject {
 				Description:         "Whether this performance rule is currently in effect during its specified intervals.",
 				MarkdownDescription: "Whether this performance rule is currently in effect during its specified intervals.",
 				PlanModifiers: []planmodifier.Bool{
-					boolplanmodifier.UseStateForUnknown(),
+					boolplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 			"id": schema.StringAttribute{
@@ -122,7 +107,7 @@ func siqRuleResSchemaSingle() schema.NestedAttributeObject {
 				Description:         "The system ID given to this performance rule.",
 				MarkdownDescription: "The system ID given to this performance rule.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 			"schedule": schema.SingleNestedAttribute{
@@ -131,7 +116,7 @@ func siqRuleResSchemaSingle() schema.NestedAttributeObject {
 				Description:         "A schedule defining when during a week this performance rule is in effect. If unspecified or null, the schedule will always be in effect.",
 				MarkdownDescription: "A schedule defining when during a week this performance rule is in effect. If unspecified or null, the schedule will always be in effect.",
 				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
+					objectplanmodifier.UseNonNullStateForUnknown(),
 				},
 				Attributes: map[string]schema.Attribute{
 					"end": schema.StringAttribute{
@@ -140,7 +125,7 @@ func siqRuleResSchemaSingle() schema.NestedAttributeObject {
 						Description:         "End time (inclusive) for this schedule, during its specified days. Format is \"hh:mm\" (three-letter weekday name abbreviation, 24h format hour, and minute).  A null value indicates the end of the day (\"23:59\").",
 						MarkdownDescription: "End time (inclusive) for this schedule, during its specified days. Format is `hh:mm` (three-letter weekday name abbreviation, 24h format hour, and minute).  A null value indicates the end of the day (`23:59`).",
 						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
+							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
 					"begin": schema.StringAttribute{
@@ -149,7 +134,7 @@ func siqRuleResSchemaSingle() schema.NestedAttributeObject {
 						Description:         "Start time (inclusive) for this schedule, during its specified days. Format is \"hh:mm\" (24h format hour, and minute).  A null value indicates the beginning of the day (\"00:00\").",
 						MarkdownDescription: "Start time (inclusive) for this schedule, during its specified days. Format is `hh:mm` (24h format hour, and minute).  A null value indicates the beginning of the day (`00:00`).",
 						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
+							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
 					"days_of_week": schema.SetAttribute{
@@ -160,7 +145,7 @@ func siqRuleResSchemaSingle() schema.NestedAttributeObject {
 						Optional: true,
 						Computed: true,
 						PlanModifiers: []planmodifier.Set{
-							setplanmodifier.UseStateForUnknown(),
+							setplanmodifier.UseNonNullStateForUnknown(),
 						},
 						ElementType: types.StringType,
 						Validators: []validator.Set{

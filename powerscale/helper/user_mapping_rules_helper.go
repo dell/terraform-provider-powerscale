@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -456,7 +456,7 @@ func UpdateLookupMappingUsersState(ctx context.Context, client *client.Client, p
 			"supplemental_identities": groupsListState,
 		}
 		if user.Zid != nil {
-			lookupUserItemMap["zid"] = types.Int64Value(int64(*user.Zid))
+			lookupUserItemMap["zid"] = types.Int64Value(*user.Zid)
 		}
 		if user.Zone != nil {
 			lookupUserItemMap["zone"] = types.StringValue(*user.Zone)

@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2023-2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -122,13 +122,20 @@ func TestAccAccessZoneDataSourceGetErr(t *testing.T) {
 func TestQueryZoneNameByID(t *testing.T) {
 	var azs []powerscale.V3ZoneExtended
 	for i := 0; i < 10; i++ {
-		idInt := int32(i)
+		idInt := int64(i)
 		zoneName := fmt.Sprintf("Zone%d", i)
 		azs = append(azs, powerscale.V3ZoneExtended{
 			ZoneId: &idInt,
 			Name:   &zoneName,
 		})
 	}
+	// System zones such as AvVendor use IDs above the int32 range (0xFFFFFFFE).
+	avVendorID := int64(4294967294)
+	avVendorName := "AvVendor"
+	azs = append(azs, powerscale.V3ZoneExtended{
+		ZoneId: &avVendorID,
+		Name:   &avVendorName,
+	})
 
 	zones := &powerscale.V3Zones{Zones: azs}
 	if FunctionMocker != nil {
@@ -139,6 +146,10 @@ func TestQueryZoneNameByID(t *testing.T) {
 	name, err := helper.QueryZoneNameByID(context.Background(), nil, 0)
 	assert.Nil(t, err)
 	assert.Equal(t, "Zone0", name)
+
+	name, err = helper.QueryZoneNameByID(context.Background(), nil, avVendorID)
+	assert.Nil(t, err)
+	assert.Equal(t, "AvVendor", name)
 }
 
 var AzDataSourceConfig = tfaccAccessZoneConfig + `
