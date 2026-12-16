@@ -72,6 +72,11 @@ func ManageSyncIQGlobalSettings(ctx context.Context, plan models.SyncIQGlobalSet
 		}
 	}
 
+	diags.Append(turnOnSyncIQServiceBeforePause(ctx, client, toUpdate)...)
+	if diags.HasError() {
+		return diags
+	}
+
 	err = UpdateSyncIQGlobalSettings(ctx, client, toUpdate)
 	if err != nil {
 		errStr := constants.UpdateSyncIQGlobalSettingsErrorMsg + "with error: "
@@ -117,6 +122,43 @@ func ManageSyncIQGlobalSettings(ctx context.Context, plan models.SyncIQGlobalSet
 	state.SourceNetwork = sourceNetwork
 	state.ReportEmail = emailObj
 
+	return diags
+}
+
+// turnOnSyncIQServiceBeforePause turns the SyncIQ service on when the update
+// pauses it while it is off: OneFS only pauses a running service, a request to
+// pause it while it is off is accepted (HTTP 204) but leaves it off.
+func turnOnSyncIQServiceBeforePause(ctx context.Context, client *client.Client, toUpdate powerscale.V16SyncSettingsExtended) diag.Diagnostics {
+	var diags diag.Diagnostics
+	if toUpdate.GetService() != "paused" {
+		return diags
+	}
+
+	current, err := GetSyncIQGlobalSettings(ctx, client)
+	if err != nil {
+		errStr := constants.ReadSyncIQGlobalSettingsErrorMsg + "with error: "
+		message := GetErrorString(err, errStr)
+		diags.AddError(
+			"Error reading synciq global settings",
+			message,
+		)
+		return diags
+	}
+	if current.Settings.GetService() != "off" {
+		return diags
+	}
+
+	var turnOn powerscale.V16SyncSettingsExtended
+	turnOn.SetService("on")
+	err = UpdateSyncIQGlobalSettings(ctx, client, turnOn)
+	if err != nil {
+		errStr := constants.UpdateSyncIQGlobalSettingsErrorMsg + "with error: "
+		message := GetErrorString(err, errStr)
+		diags.AddError(
+			"Error turning on the synciq service before pausing it",
+			message,
+		)
+	}
 	return diags
 }
 

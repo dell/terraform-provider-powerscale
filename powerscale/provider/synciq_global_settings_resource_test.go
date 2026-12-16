@@ -19,6 +19,7 @@ package provider
 
 import (
 	"context"
+	powerscale "dell/powerscale-go-client"
 	"fmt"
 	"regexp"
 	"terraform-provider-powerscale/client"
@@ -46,6 +47,53 @@ func TestAccSyncIQGlobalSettingsResource(t *testing.T) {
 			},
 		},
 	})
+}
+
+// TestAccSyncIQGlobalSettingsResourcePauseWhenOff - Tests pausing the SyncIQ service while it is off.
+// OneFS only pauses a running service, the provider turns it on first.
+func TestAccSyncIQGlobalSettingsResourcePauseWhenOff(t *testing.T) {
+	var syncIQGlobalSettingsResource = "powerscale_synciq_global_settings.test"
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			testAccPreCheck(t)
+		},
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				PreConfig: func() {
+					if FunctionMocker != nil {
+						FunctionMocker.Release()
+					}
+					setSyncIQService(t, "off")
+				},
+				Config: ProviderConfig + SyncIQGlobalSettingsResourceConfig,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(syncIQGlobalSettingsResource, "service", "paused"),
+				),
+			},
+		},
+	})
+}
+
+// setSyncIQService sets the SyncIQ service state on the cluster, outside of Terraform.
+func setSyncIQService(t *testing.T, service string) {
+	pscaleClient, err := client.NewClient(
+		powerscaleEndpoint,
+		powerscaleInsecure,
+		powerscaleUsername,
+		powerscalePassword,
+		client.SessionAuthType,
+		2000,
+	)
+	if err != nil {
+		t.Fatalf("could not create the client: %s", err)
+	}
+	var settings powerscale.V16SyncSettingsExtended
+	settings.SetService(service)
+	err = helper.UpdateSyncIQGlobalSettings(context.Background(), pscaleClient, settings)
+	if err != nil {
+		t.Fatalf("could not set the synciq service to %s: %s", service, err)
+	}
 }
 
 // TestAccSyncIQGlobalSettingsResource_Update - Tests the update of a synciq global settings resource along with error mocking.
