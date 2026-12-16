@@ -635,6 +635,11 @@ func (r *QuotaResource) Read(ctx context.Context, request resource.ReadRequest, 
 	})
 	quotaResponse, err := helper.GetQuota(ctx, r.client, quotaID, zone)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			response.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadQuotaErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError("Error reading quota ",

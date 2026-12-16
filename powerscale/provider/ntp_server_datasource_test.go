@@ -38,8 +38,8 @@ func TestAccNtpServerDataSourceNames(t *testing.T) {
 				Config: ProviderConfig + NtpServerDataSourceNamesConfig,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(ntpServerTerraformName, "ntp_servers_details.#", "1"),
-					resource.TestCheckResourceAttr(ntpServerTerraformName, "ntp_servers_details.0.id", "ntp_server_at_test"),
-					resource.TestCheckResourceAttr(ntpServerTerraformName, "ntp_servers_details.0.name", "ntp_server_at_test"),
+					resource.TestCheckResourceAttr(ntpServerTerraformName, "ntp_servers_details.0.id", "ntp-server-at-test.example.com"),
+					resource.TestCheckResourceAttr(ntpServerTerraformName, "ntp_servers_details.0.name", "ntp-server-at-test.example.com"),
 					resource.TestCheckResourceAttr(ntpServerTerraformName, "ntp_servers_details.0.key", "ntp_server_key"),
 				),
 			},
@@ -124,13 +124,13 @@ func TestAccNtpServerDataSourceMappingErr(t *testing.T) {
 
 var NtpServerDataSourceNamesConfig = `
 resource "powerscale_ntpserver" "ntp_server_test" {
-	name = "ntp_server_at_test"
+	name = "ntp-server-at-test.example.com"
 	key = "ntp_server_key"
 }
 
 data "powerscale_ntpserver" "test" {
 	filter {
-		names = ["ntp_server_at_test"]
+		names = ["ntp-server-at-test.example.com"]
 	}
 	depends_on = [
 		powerscale_ntpserver.ntp_server_test
@@ -140,7 +140,7 @@ data "powerscale_ntpserver" "test" {
 
 var NtpServerAllDataSourceConfig = `
 resource "powerscale_ntpserver" "ntp_server_test" {
-	name = "ntp_server_at_test"
+	name = "ntp-server-at-test.example.com"
 	key = "ntp_server_key"
 }
 
@@ -153,7 +153,7 @@ data "powerscale_ntpserver" "all" {
 
 var NtpServerDataSourceNameConfigErr = `
 resource "powerscale_ntpserver" "ntp_server_test" {
-	name = "ntp_server_at_test"
+	name = "ntp-server-at-test.example.com"
 	key = "ntp_server_key"
 }
 
@@ -169,7 +169,7 @@ data "powerscale_ntpserver" "test" {
 
 var NtpServerDataSourceFilterConfigErr = `
 resource "powerscale_ntpserver" "ntp_server_test" {
-	name = "ntp_server_at_test"
+	name = "ntp-server-at-test.example.com"
 	key = "ntp_server_key"
 }
 

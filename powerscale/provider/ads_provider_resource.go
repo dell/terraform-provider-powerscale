@@ -537,6 +537,11 @@ func (r *AdsProviderResource) Read(ctx context.Context, req resource.ReadRequest
 	})
 	adsResponse, err := helper.GetAdsProvider(ctx, r.client, adsState)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadAdsProviderErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

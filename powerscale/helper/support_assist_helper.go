@@ -89,6 +89,29 @@ func GetSupportAssistv17Task(ctx context.Context, client *client.Client, id stri
 
 // ManageSupportAssist manages the support assist settings.
 func ManageSupportAssist(ctx context.Context, client *client.Client, plan models.SupportAssistModel) (state models.SupportAssistModel, resp diag.Diagnostics) {
+	// Update support assist status. OneFS needs at least one network pool to enable the service and
+	// refuses to remove the last pool while it is enabled: disable first, enable last.
+	updateStatus := func() {
+		if plan.SupportassistEnabled.IsNull() || plan.SupportassistEnabled.IsUnknown() {
+			return
+		}
+		status := powerscale.V16SupportassistStatusExtended{
+			Enabled: plan.SupportassistEnabled.ValueBoolPointer(),
+		}
+		if err := UpdateSupportAssistStatus(ctx, client, status); err != nil {
+			errStr := constants.UpdateSupportAssistStatusErrorMsg + "with error: "
+			message := GetErrorString(err, errStr)
+			resp.AddError(
+				"Error updating support assist status",
+				message,
+			)
+		}
+	}
+	disabling := IsKnown(plan.SupportassistEnabled) && !plan.SupportassistEnabled.ValueBool()
+	if disabling {
+		updateStatus()
+	}
+
 	// Update support assist terms status
 	if !plan.Accepted.IsNull() {
 		terms := powerscale.V16SupportassistTermsExtended{
@@ -135,21 +158,8 @@ func ManageSupportAssist(ctx context.Context, client *client.Client, plan models
 		)
 	}
 
-	// Update support assist status
-	if !plan.SupportassistEnabled.IsNull() {
-		status := powerscale.V16SupportassistStatusExtended{
-			Enabled: plan.SupportassistEnabled.ValueBoolPointer(),
-		}
-
-		err := UpdateSupportAssistStatus(ctx, client, status)
-		if err != nil {
-			errStr := constants.UpdateSupportAssistStatusErrorMsg + "with error: "
-			message := GetErrorString(err, errStr)
-			resp.AddError(
-				"Error updating support assist status",
-				message,
-			)
-		}
+	if !disabling {
+		updateStatus()
 	}
 
 	// Connect with support assist backend if access key and pin are provided

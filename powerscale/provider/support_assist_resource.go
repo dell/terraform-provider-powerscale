@@ -34,6 +34,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -109,28 +110,8 @@ func (r *SupportAssistResource) ValidateConfig(ctx context.Context, req resource
 		return
 	}
 
-	// Check if contact details are provided
-	if !config.Contact.IsNull() {
-		contact := models.Contact{}
-		if err := config.Contact.As(ctx, &contact, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true}); err != nil {
-			resp.Diagnostics.AddError(
-				"Error reading contact configuration",
-				fmt.Sprintf("unable to read contact configuration: %s", err),
-			)
-			return
-		}
-
-		if contact.Primary.IsNull() && contact.Secondary.IsNull() {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("contact"),
-				"Please provide at least one of the following: primary, secondary",
-				"",
-			)
-		}
-
-		r.validateContact(ctx, contact.Primary, resp)
-		r.validateContact(ctx, contact.Secondary, resp)
-	}
+	// An empty contact (or an empty primary/secondary block) manages nothing: it is what
+	// generating the configuration of a pristine cluster produces, so it stays valid.
 
 	// Check if telemetry details are provided
 	if !config.Telemetry.IsNull() {
@@ -183,30 +164,12 @@ func (r *SupportAssistResource) ValidateConfig(ctx context.Context, req resource
 	}
 }
 
-// validateContact checks the contact details.
-func (r *SupportAssistResource) validateContact(ctx context.Context, contact basetypes.ObjectValue, resp *resource.ValidateConfigResponse) {
-	var details models.ContactDetails
-
-	resp.Diagnostics.Append(contact.As(ctx, &details, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})...)
-
-	if !contact.IsNull() {
-		if details.Email.IsNull() && details.FirstName.IsNull() && details.LastName.IsNull() &&
-			details.Language.IsNull() && details.Phone.IsNull() {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("contact"),
-				"Please provide at least one of the following: email, first_name, last_name, language, phone",
-				"",
-			)
-		}
-	}
-}
-
 // Schema defines the schema for the resource.
 func (r *SupportAssistResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale.",
-		Description:         "This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale.",
+		MarkdownDescription: "This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale." + singletonDestroyNote + supportAssistLifecycleNote,
+		Description:         "This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale." + singletonDestroyNote + supportAssistLifecycleNote,
 		Attributes:          SupportAssistResourceSchema(),
 	}
 }
@@ -218,6 +181,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 			Description:         "Placeholder ID",
 			MarkdownDescription: "Placeholder ID",
 			Computed:            true,
+			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
 		"supportassist_enabled": schema.BoolAttribute{
 			Optional:            true,
@@ -269,9 +233,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 							Computed:            true,
 							Description:         "Contact's first name.",
 							MarkdownDescription: "Contact's first name.",
-							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
-							},
+							Validators:          []validator.String{},
 						},
 						"language": schema.StringAttribute{
 							Optional: true,
@@ -312,9 +274,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 							Computed:            true,
 							Description:         "Contact's last name.",
 							MarkdownDescription: "Contact's last name.",
-							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
-							},
+							Validators:          []validator.String{},
 						},
 					},
 				},
@@ -347,9 +307,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 							Computed:            true,
 							Description:         "Contact's first name.",
 							MarkdownDescription: "Contact's first name.",
-							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
-							},
+							Validators:          []validator.String{},
 						},
 						"language": schema.StringAttribute{
 							Optional: true,
@@ -390,9 +348,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 							Computed:            true,
 							Description:         "Contact's last name.",
 							MarkdownDescription: "Contact's last name.",
-							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
-							},
+							Validators:          []validator.String{},
 						},
 					},
 				},
@@ -533,14 +489,17 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 			Description:         "SupportAssist access key",
 			MarkdownDescription: "SupportAssist access key",
 			Optional:            true,
+			Sensitive:           true,
 			Validators: []validator.String{
-				stringvalidator.LengthAtLeast(1),
+				// OneFS rejects keys longer than 8 bytes (Dell access keys are 8 characters).
+				stringvalidator.LengthBetween(1, 8),
 			},
 		},
 		"pin": schema.StringAttribute{
 			Description:         "SupportAssist pin",
 			MarkdownDescription: "SupportAssist pin",
 			Optional:            true,
+			Sensitive:           true,
 			Validators: []validator.String{
 				stringvalidator.LengthAtLeast(1),
 			},

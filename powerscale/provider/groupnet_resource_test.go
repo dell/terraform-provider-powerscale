@@ -70,7 +70,7 @@ func TestAccGroupnetResourceCreate(t *testing.T) {
 					resource.TestCheckResourceAttr(groupnetResourceName, "dns_search.#", "1"),
 					resource.TestCheckResourceAttr(groupnetResourceName, "dns_search.0", powerscaleDNSSearch),
 					resource.TestCheckResourceAttr(groupnetResourceName, "dns_servers.#", "1"),
-					resource.TestCheckResourceAttr(groupnetResourceName, "dns_servers.0", "10.230.44.169"),
+					resource.TestCheckResourceAttr(groupnetResourceName, "dns_servers.0", powerscaleDNSServer),
 					resource.TestCheckResourceAttr(groupnetResourceName, "subnets.#", "0"),
 				),
 			},
@@ -167,7 +167,7 @@ func TestAccGroupnetResourceImport(t *testing.T) {
 					assert.Equal(t, "1", s[0].Attributes["dns_search.#"])
 					assert.Equal(t, powerscaleDNSSearch, s[0].Attributes["dns_search.0"])
 					assert.Equal(t, "1", s[0].Attributes["dns_servers.#"])
-					assert.Equal(t, "10.230.44.169", s[0].Attributes["dns_servers.0"])
+					assert.Equal(t, powerscaleDNSServer, s[0].Attributes["dns_servers.0"])
 					return nil
 				},
 			},

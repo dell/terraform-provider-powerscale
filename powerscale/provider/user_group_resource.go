@@ -254,6 +254,11 @@ func (r *UserGroupResource) Read(ctx context.Context, req resource.ReadRequest, 
 	groupName := plan.Name.ValueString()
 	result, err := helper.GetUserGroupWithZone(ctx, r.client, groupName, plan.QueryZone.ValueString())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError(fmt.Sprintf("Error getting the User Group - %s", groupName), err.Error())
 		return
 	}

@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
@@ -67,9 +69,10 @@ func (r *NtpServerResource) Schema(ctx context.Context, req resource.SchemaReque
 				Computed:            true,
 			},
 			"name": schema.StringAttribute{
-				Description:         "NTP server name.",
-				MarkdownDescription: "NTP server name.",
+				Description:         "NTP server name. Changing it replaces the server: OneFS cannot rename one.",
+				MarkdownDescription: "NTP server name. Changing it replaces the server: OneFS cannot rename one.",
 				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"id": schema.StringAttribute{
 				Description:         "Field ID.",
@@ -197,6 +200,11 @@ func (r *NtpServerResource) Read(ctx context.Context, req resource.ReadRequest, 
 	})
 	ntpServerResponse, err := helper.GetNtpServer(ctx, r.client, ntpServerState)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadNtpServerErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(
@@ -352,7 +360,7 @@ func (r *NtpServerResource) Delete(ctx context.Context, req resource.DeleteReque
 		"ntpServerID": ntpServerID,
 	})
 	err := helper.DeleteNtpServer(ctx, r.client, ntpServerState.ID.ValueString())
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteNtpServerErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

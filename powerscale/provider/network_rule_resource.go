@@ -202,6 +202,11 @@ func (r NetworkRuleResource) Read(ctx context.Context, request resource.ReadRequ
 
 	rule, err := helper.GetNetworkRule(ctx, r.client, ruleState.Name.ValueString(), ruleState.Groupnet.ValueString(), ruleState.Subnet.ValueString(), ruleState.Pool.ValueString())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			response.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.GetRuleErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError("Error reading rule ",
@@ -317,7 +322,7 @@ func (r NetworkRuleResource) Delete(ctx context.Context, request resource.Delete
 		"pool name":     ruleState.Pool,
 	})
 	err := helper.DeleteNetworkRule(ctx, r.client, ruleState.Name.ValueString(), ruleState.Groupnet.ValueString(), ruleState.Subnet.ValueString(), ruleState.Pool.ValueString())
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteRuleErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError("Error deleting rule ",
