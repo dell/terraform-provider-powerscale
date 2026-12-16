@@ -88,7 +88,7 @@ func GetSupportAssistv17Task(ctx context.Context, client *client.Client, id stri
 }
 
 // ManageSupportAssist manages the support assist settings.
-func ManageSupportAssist(ctx context.Context, client *client.Client, plan models.SupportAssistModel) (state models.SupportAssistModel, resp diag.Diagnostics) {
+func ManageSupportAssist(ctx context.Context, client *client.Client, plan models.SupportAssistModel, accessKeyWO, pinWO *string) (state models.SupportAssistModel, resp diag.Diagnostics) {
 	// Update support assist status. OneFS needs at least one network pool to enable the service and
 	// refuses to remove the last pool while it is enabled: disable first, enable last.
 	updateStatus := func() {
@@ -162,14 +162,18 @@ func ManageSupportAssist(ctx context.Context, client *client.Client, plan models
 		updateStatus()
 	}
 
-	// Connect with support assist backend if access key and pin are provided
-	if !plan.AccessKey.IsNull() && !plan.Pin.IsNull() {
+	// Connect with support assist backend if access key and pin are provided.
+	// The write-only pair is only passed when it must be sent (creation or version change).
+	if accessKeyWO == nil && !plan.AccessKey.IsNull() && !plan.Pin.IsNull() {
+		accessKeyWO, pinWO = plan.AccessKey.ValueStringPointer(), plan.Pin.ValueStringPointer()
+	}
+	if accessKeyWO != nil && pinWO != nil {
 		taskSettings := powerscale.V16SupportassistTaskItem{
 			Source: "CONFIG",
 			TaskParams: &powerscale.V16SupportassistTaskItemTaskParams{
 				SubTask:   "provision",
-				AccessKey: plan.AccessKey.ValueStringPointer(),
-				Pin:       plan.Pin.ValueStringPointer(),
+				AccessKey: accessKeyWO,
+				Pin:       pinWO,
 			},
 		}
 
@@ -360,6 +364,7 @@ func ReadSupportAssistDetails(ctx context.Context, client *client.Client, plan m
 		state.AccessKey = plan.AccessKey
 		state.Pin = plan.Pin
 	}
+	state.AccessKeyWOVersion = plan.AccessKeyWOVersion
 	state.ID = types.StringValue("support_assist")
 	state.Accepted = types.BoolValue(terms.Terms.Accepted)
 	return state, nil

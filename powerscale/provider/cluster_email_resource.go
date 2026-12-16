@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -109,11 +110,28 @@ func (r *ClusterEmailResource) Schema(ctx context.Context, req resource.SchemaRe
 						Computed:            true,
 					},
 					"smtp_auth_passwd": schema.StringAttribute{
-						Description:         "Password to authenticate with if SMTP authentication is being used.",
-						MarkdownDescription: "Password to authenticate with if SMTP authentication is being used.",
+						Description:         "Password to authenticate with if SMTP authentication is being used. Deprecated: use smtp_auth_passwd_wo.",
+						MarkdownDescription: "Password to authenticate with if SMTP authentication is being used. Deprecated: use `smtp_auth_passwd_wo`.",
 						Optional:            true,
 						Computed:            true,
 						Sensitive:           true,
+						DeprecationMessage:  "The SMTP password is stored in clear in the Terraform state and shown in plans. Use smtp_auth_passwd_wo and smtp_auth_passwd_wo_version instead (Terraform 1.11 or later).",
+						Validators: []validator.String{
+							stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("settings").AtName("smtp_auth_passwd_wo")),
+							stringvalidator.ConflictsWith(path.MatchRoot("settings").AtName("smtp_auth_passwd_wo")),
+						},
+					},
+					"smtp_auth_passwd_wo": schema.StringAttribute{
+						Description:         "Write-only SMTP password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever smtp_auth_passwd_wo_version changes.",
+						MarkdownDescription: "Write-only SMTP password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `smtp_auth_passwd_wo_version` changes.",
+						Optional:            true,
+						Sensitive:           true,
+						WriteOnly:           true,
+					},
+					"smtp_auth_passwd_wo_version": schema.Int64Attribute{
+						Description:         "Version of smtp_auth_passwd_wo. Change it (for example increment it) to send the password to the cluster again.",
+						MarkdownDescription: "Version of `smtp_auth_passwd_wo`. Change it (for example increment it) to send the password to the cluster again.",
+						Optional:            true,
 					},
 					"smtp_auth_security": schema.StringAttribute{
 						Description:         "The type of secure communication protocol to use if SMTP is being used.  If 'none', plain text will be used, if 'starttls', the encrypted STARTTLS protocol will be used.",
@@ -188,10 +206,15 @@ func (r *ClusterEmailResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
-	state, diags := helper.ManageClusterEmail(ctx, r.client, plan)
+	passwdWO, wdiags := helper.WriteOnlyString(ctx, req.Config, path.Root("settings").AtName("smtp_auth_passwd_wo"), true)
+	resp.Diagnostics.Append(wdiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	state, diags := helper.ManageClusterEmail(ctx, r.client, plan, passwdWO)
 	resp.Diagnostics.Append(diags...)
 	if diags.HasError() {
-		// One PUT: on error nothing changed, keep the prior state.
+		// One PUT: on error nothing changed, keep the prior state (and write-only version).
 		return
 	}
 
@@ -227,10 +250,21 @@ func (r *ClusterEmailResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	state, diags := helper.ManageClusterEmail(ctx, r.client, plan)
+	var prior models.ClusterEmail
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	sendPasswd := !plan.Settings.SMTPAuthPasswdWOVersion.Equal(prior.Settings.SMTPAuthPasswdWOVersion)
+	passwdWO, wdiags := helper.WriteOnlyString(ctx, req.Config, path.Root("settings").AtName("smtp_auth_passwd_wo"), sendPasswd)
+	resp.Diagnostics.Append(wdiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	state, diags := helper.ManageClusterEmail(ctx, r.client, plan, passwdWO)
 	resp.Diagnostics.Append(diags...)
 	if diags.HasError() {
-		// One PUT: on error nothing changed, keep the prior state.
+		// One PUT: on error nothing changed, keep the prior state (and write-only version).
 		return
 	}
 

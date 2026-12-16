@@ -24,7 +24,7 @@ const singletonDestroyNote = " Destroying this resource only removes it from the
 // supportAssistLifecycleNote documents what enabling Dell Technologies connectivity services
 // changes on the cluster and what stays after disabling it (measured on OneFS 9.16).
 const supportAssistLifecycleNote = " Enabling requires `accepted_terms = true` and at least one network pool; provisioning" +
-	" (`access_key`/`pin`) additionally requires the service to be enabled and reaches Dell's back end." +
+	" (`access_key_wo`/`pin_wo`) additionally requires the service to be enabled and reaches Dell's back end." +
 	" Disabling (`supportassist_enabled = false`, in the same apply as removing the network pools if wanted)" +
 	" stops reporting to Dell; settings, terms and pools go back as configured. What stays after disabling:" +
 	" the `SupportAssistRole` role created by OneFS at the first activation (member: the built-in `ese` account," +

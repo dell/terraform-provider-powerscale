@@ -18,7 +18,12 @@ limitations under the License.
 package helper
 
 import (
+	"context"
+
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -59,4 +64,20 @@ func KnownInt64Pointer(v types.Int64) *int64 {
 		return nil
 	}
 	return v.ValueInt64Pointer()
+}
+
+// WriteOnlyString returns the configured value of the write-only string attribute, or nil
+// when it is not configured or when send is false. Write-only values only exist in the
+// configuration, never in the plan or the state, so a companion "_wo_version" attribute decides
+// when they are sent: always on create, on update only when that version changed.
+func WriteOnlyString(ctx context.Context, config tfsdk.Config, attribute path.Path, send bool) (*string, diag.Diagnostics) {
+	if !send {
+		return nil, nil
+	}
+	var value types.String
+	diags := config.GetAttribute(ctx, attribute, &value)
+	if diags.HasError() {
+		return nil, diags
+	}
+	return KnownStringPointer(value), diags
 }

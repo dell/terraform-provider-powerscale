@@ -26,6 +26,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"terraform-provider-powerscale/client"
@@ -97,9 +98,9 @@ func (r *ClusterSnmpResource) Schema(ctx context.Context, req resource.SchemaReq
 			},
 			"snmp_v3_access": schema.BoolAttribute{
 				Description: "The SNMPv3 access for the Cluster SNMP." +
-					" When true, also requires snmp_v3_password.",
+					" When true, also requires snmp_v3_password_wo (or the deprecated snmp_v3_password).",
 				MarkdownDescription: "The SNMPv3 access for the Cluster SNMP." +
-					" When true, also requires `snmp_v3_password`.",
+					" When true, also requires `snmp_v3_password_wo` (or the deprecated `snmp_v3_password`).",
 				Computed: true,
 				Optional: true,
 			},
@@ -109,9 +110,34 @@ func (r *ClusterSnmpResource) Schema(ctx context.Context, req resource.SchemaReq
 				Computed:            true,
 				Optional:            true,
 				Sensitive:           true,
+				DeprecationMessage:  "The password is stored in clear in the Terraform state. Use snmp_v3_password_wo, snmp_v3_priv_password_wo and snmp_v3_password_wo_version instead (Terraform 1.11 or later).",
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(8),
+					stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("snmp_v3_password_wo")),
+					stringvalidator.ConflictsWith(path.MatchRoot("snmp_v3_password_wo")),
+				},
+			},
+			"snmp_v3_password_wo": schema.StringAttribute{
+				Description:         "Write-only SNMPv3 authentication password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever snmp_v3_password_wo_version changes.",
+				MarkdownDescription: "Write-only SNMPv3 authentication password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `snmp_v3_password_wo_version` changes.",
+				Optional:            true,
+				Sensitive:           true,
+				WriteOnly:           true,
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(8),
 				},
+			},
+			"snmp_v3_priv_password_wo": schema.StringAttribute{
+				Description:         "Write-only SNMPv3 privacy protocol password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever snmp_v3_password_wo_version changes.",
+				MarkdownDescription: "Write-only SNMPv3 privacy protocol password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `snmp_v3_password_wo_version` changes.",
+				Optional:            true,
+				Sensitive:           true,
+				WriteOnly:           true,
+			},
+			"snmp_v3_password_wo_version": schema.Int64Attribute{
+				Description:         "Version of snmp_v3_password_wo and snmp_v3_priv_password_wo. Change it (for example increment it) to send them to the cluster again.",
+				MarkdownDescription: "Version of `snmp_v3_password_wo` and `snmp_v3_priv_password_wo`. Change it (for example increment it) to send them to the cluster again.",
+				Optional:            true,
 			},
 			"snmp_v3_auth_protocol": schema.StringAttribute{
 				Description: "The SNMPv3 authentication protocol for the Cluster SNMP." +
@@ -139,6 +165,11 @@ func (r *ClusterSnmpResource) Schema(ctx context.Context, req resource.SchemaReq
 				Computed:            true,
 				Optional:            true,
 				Sensitive:           true,
+				DeprecationMessage:  "The password is stored in clear in the Terraform state. Use snmp_v3_password_wo, snmp_v3_priv_password_wo and snmp_v3_password_wo_version instead (Terraform 1.11 or later).",
+				Validators: []validator.String{
+					stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("snmp_v3_priv_password_wo")),
+					stringvalidator.ConflictsWith(path.MatchRoot("snmp_v3_priv_password_wo")),
+				},
 			},
 			"snmp_v3_read_only_user": schema.StringAttribute{
 				Description:         "The SNMPv3 read-only user for the Cluster SNMP.",
@@ -199,7 +230,7 @@ func (r *ClusterSnmpResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
-	diags := r.UpdateClusterSNMP(ctx, plan, &state)
+	diags := r.UpdateClusterSNMP(ctx, plan, &state, req.Config, true)
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -256,7 +287,7 @@ func (r *ClusterSnmpResource) Update(ctx context.Context, req resource.UpdateReq
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	diags := r.UpdateClusterSNMP(ctx, plan, &state)
+	diags := r.UpdateClusterSNMP(ctx, plan, &state, req.Config, !plan.SnmpV3PasswordWOVersion.Equal(state.SnmpV3PasswordWOVersion))
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -309,7 +340,7 @@ func mapBoolValue(v bool) *bool {
 }
 
 // UpdateClusterSNMP is a common function that both Create and Update functions can call to update cluster SNMP.
-func (r *ClusterSnmpResource) UpdateClusterSNMP(ctx context.Context, plan models.ClusterSNMPModel, state *models.ClusterSNMPModel) diag.Diagnostics {
+func (r *ClusterSnmpResource) UpdateClusterSNMP(ctx context.Context, plan models.ClusterSNMPModel, state *models.ClusterSNMPModel, config tfsdk.Config, sendWriteOnly bool) diag.Diagnostics {
 	tflog.Info(ctx, "Creating Cluster SNMP Settings resource state")
 	var diags diag.Diagnostics
 	var toUpdate powerscale.V16SnmpSettingsExtended
@@ -327,6 +358,19 @@ func (r *ClusterSnmpResource) UpdateClusterSNMP(ctx context.Context, plan models
 	}
 
 	toUpdate.Service = mapBoolValue(plan.Service.ValueBool())
+	authWO, d := helper.WriteOnlyString(ctx, config, path.Root("snmp_v3_password_wo"), sendWriteOnly)
+	diags.Append(d...)
+	privWO, d := helper.WriteOnlyString(ctx, config, path.Root("snmp_v3_priv_password_wo"), sendWriteOnly)
+	diags.Append(d...)
+	if diags.HasError() {
+		return diags
+	}
+	if authWO != nil {
+		toUpdate.SnmpV3Password = authWO
+	}
+	if privWO != nil {
+		toUpdate.SnmpV3PrivPassword = privWO
+	}
 	err = helper.UpdateClusterSNMP(ctx, r.client, toUpdate)
 	if err != nil {
 		errStr := constants.UpdateClusterSNMPSettingsErrorMsg + "with error: "
@@ -354,6 +398,8 @@ func (r *ClusterSnmpResource) UpdateClusterSNMP(ctx context.Context, plan models
 
 	state.SnmpV3Password = types.StringValue(plan.SnmpV3Password.ValueString())
 	state.SnmpV3PrivPassword = types.StringValue(plan.SnmpV3PrivPassword.ValueString())
+	// OneFS never returns the passwords: the version of the write-only ones is Terraform's own
+	state.SnmpV3PasswordWOVersion = plan.SnmpV3PasswordWOVersion
 	return diags
 }
 
@@ -374,9 +420,9 @@ func (r *ClusterSnmpResource) ValidateConfig(ctx context.Context, req resource.V
 		resp.Diagnostics.AddAttributeError(path.Root("read_only_community"),
 			"Missing read_only_community", "read_only_community is required when snmp_v1_v2c_access is true.")
 	}
-	if cfg.SnmpV3Access.ValueBool() && cfg.SnmpV3Password.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("snmp_v3_password"),
-			"Missing SNMPv3 password", "snmp_v3_password is required when snmp_v3_access is true.")
+	if cfg.SnmpV3Access.ValueBool() && cfg.SnmpV3Password.IsNull() && cfg.SnmpV3PasswordWO.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("snmp_v3_password_wo"),
+			"Missing SNMPv3 password", "snmp_v3_password_wo (or the deprecated snmp_v3_password) is required when snmp_v3_access is true.")
 	}
 
 	if !cfg.Service.IsUnknown() && cfg.Service.ValueBool() {

@@ -27,6 +27,7 @@ import (
 	"terraform-provider-powerscale/powerscale/helper"
 	"terraform-provider-powerscale/powerscale/models"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -161,10 +162,30 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"password": schema.StringAttribute{
-				Description:         "Sets or Changes the password for the user.",
-				MarkdownDescription: "Sets or Changes the password for the user.",
+				Description:         "Sets or Changes the password for the user. Deprecated: the value is stored in clear in the Terraform state, use password_wo and password_wo_version instead.",
+				MarkdownDescription: "Sets or Changes the password for the user. Deprecated: the value is stored in clear in the Terraform state, use `password_wo` and `password_wo_version` instead.",
 				Optional:            true,
 				Sensitive:           true,
+				DeprecationMessage:  "The password is stored in clear in the Terraform state. Use password_wo and password_wo_version instead (Terraform 1.11 or later).",
+				Validators: []validator.String{
+					stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("password_wo")),
+					stringvalidator.ConflictsWith(path.MatchRoot("password_wo")),
+				},
+			},
+			"password_wo": schema.StringAttribute{
+				Description:         "Write-only password for the user: never stored in the Terraform plan or state (Terraform 1.11 or later). It is sent to the cluster on creation and whenever password_wo_version changes.",
+				MarkdownDescription: "Write-only password for the user: never stored in the Terraform plan or state (Terraform 1.11 or later). It is sent to the cluster on creation and whenever `password_wo_version` changes.",
+				Optional:            true,
+				Sensitive:           true,
+				WriteOnly:           true,
+			},
+			"password_wo_version": schema.Int64Attribute{
+				Description:         "Version of password_wo. Change it (for example increment it) to send a new password_wo to the cluster.",
+				MarkdownDescription: "Version of `password_wo`. Change it (for example increment it) to send a new `password_wo` to the cluster.",
+				Optional:            true,
+				Validators: []validator.Int64{
+					int64validator.AlsoRequires(path.MatchRoot("password_wo")),
+				},
 			},
 			"password_expires": schema.BoolAttribute{
 				Description:         "If true, the password is allowed to expire.",
@@ -378,7 +399,12 @@ func (r *UserResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 
 	userName := plan.Name.ValueString()
-	err := helper.CreateUser(ctx, r.client, &plan)
+	var passwordWO types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password_wo"), &passwordWO)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	err := helper.CreateUser(ctx, r.client, &plan, helper.KnownStringPointer(passwordWO))
 	if err != nil {
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error creating the User - %s", userName),
@@ -472,7 +498,16 @@ func (r *UserResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 
 	userName := state.Name.ValueString()
-	if err := helper.UpdateUser(ctx, r.client, &state, &plan); err != nil {
+	var passwordWO *string
+	if !plan.PasswordWOVersion.Equal(state.PasswordWOVersion) {
+		var configured types.String
+		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password_wo"), &configured)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		passwordWO = helper.KnownStringPointer(configured)
+	}
+	if err := helper.UpdateUser(ctx, r.client, &state, &plan, passwordWO); err != nil {
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error updating the User - %s", userName),
 			err.Error(),

@@ -282,7 +282,7 @@ func GetUserWithZone(ctx context.Context, client *client.Client, userName, zone 
 }
 
 // CreateUser Creates a User.
-func CreateUser(ctx context.Context, client *client.Client, plan *models.UserResourceModel) error {
+func CreateUser(ctx context.Context, client *client.Client, plan *models.UserResourceModel, passwordWO *string) error {
 	if !plan.PasswordExpires.ValueBool() && plan.PromptPasswordChange.ValueBool() {
 		return fmt.Errorf("may not enable prompt_password_change when password_expires is disabled ")
 	}
@@ -303,6 +303,9 @@ func CreateUser(ctx context.Context, client *client.Client, plan *models.UserRes
 		Enabled:              KnownBoolPointer(plan.Enabled),
 		PromptPasswordChange: KnownBoolPointer(plan.PromptPasswordChange),
 		PasswordExpires:      KnownBoolPointer(plan.PasswordExpires),
+	}
+	if passwordWO != nil {
+		body.Password = passwordWO
 	}
 	if !plan.Expiry.IsNull() && plan.Expiry.ValueInt64() > 0 {
 		body.Expiry = plan.Expiry.ValueInt64Pointer()
@@ -345,7 +348,7 @@ func CreateUser(ctx context.Context, client *client.Client, plan *models.UserRes
 
 // UpdateUser Updates a User parameters,
 // including uid, sid, roles, password, enabled, home_directory, primary_group, unlock, email, expiry, gecos, shell, prompt_password_change, password_expires.
-func UpdateUser(ctx context.Context, client *client.Client, state *models.UserResourceModel, plan *models.UserResourceModel) error {
+func UpdateUser(ctx context.Context, client *client.Client, state *models.UserResourceModel, plan *models.UserResourceModel, passwordWO *string) error {
 	authID := fmt.Sprintf("USER:%s", plan.Name.ValueString())
 	updateParam := client.PscaleOpenAPIClient.AuthApi.UpdateAuthv1AuthUser(ctx, authID)
 	if !plan.PasswordExpires.ValueBool() && plan.PromptPasswordChange.ValueBool() {
@@ -397,6 +400,9 @@ func UpdateUser(ctx context.Context, client *client.Client, state *models.UserRe
 	}
 	if !plan.Password.IsNull() && plan.Password.ValueString() != state.Password.ValueString() {
 		body.Password = plan.Password.ValueStringPointer()
+	}
+	if passwordWO != nil {
+		body.Password = passwordWO
 	}
 	if Changed(state.Shell, plan.Shell) && plan.Shell.ValueString() != "" {
 		body.Shell = plan.Shell.ValueStringPointer()
