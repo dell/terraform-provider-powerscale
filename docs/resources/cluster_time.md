@@ -19,12 +19,12 @@ linkTitle: "powerscale_cluster_time"
 page_title: "powerscale_cluster_time Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the Cluster Time settings of PowerScale Array. We can Create, Update and Delete the Cluster Time using this resource. We can also import an existing Cluster Time from PowerScale array.
+  This resource is used to manage the Cluster Time settings of PowerScale Array. We can Create, Update and Delete the Cluster Time using this resource. We can also import an existing Cluster Time from PowerScale array. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 ---
 
 # powerscale_cluster_time (Resource)
 
-This resource is used to manage the Cluster Time settings of PowerScale Array. We can Create, Update and Delete the Cluster Time using this resource. We can also import an existing Cluster Time from PowerScale array.
+This resource is used to manage the Cluster Time settings of PowerScale Array. We can Create, Update and Delete the Cluster Time using this resource. We can also import an existing Cluster Time from PowerScale array. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 
 
 ## Example Usage
@@ -70,9 +70,9 @@ resource "powerscale_cluster_time" "test" {
 
 ### Optional
 
-- `date` (String) Date of the Cluster Time Settings, Please follow format MM/dd/yyyy
+- `date` (String) Date of the Cluster Time Settings, Please follow format MM/dd/yyyy. Set together with time, in the cluster time zone. Sent to the cluster only when date or time changes in the configuration (never re-sent on other changes, the clock keeps running); not read back.
 - `path` (String) Timezone hierarchical name.
-- `time` (String) Time of the Cluster Time Settings, Please follow format HH:mm
+- `time` (String) Time of the Cluster Time Settings, Please follow format HH:mm. Set together with date, in the cluster time zone. Sent to the cluster only when date or time changes in the configuration (never re-sent on other changes, the clock keeps running); not read back.
 
 ### Read-Only
 

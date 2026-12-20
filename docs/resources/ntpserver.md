@@ -69,7 +69,7 @@ resource "powerscale_ntpserver" "ntp_server_test" {
 
 ### Required
 
-- `name` (String) NTP server name.
+- `name` (String) NTP server name. Changing it replaces the server: OneFS cannot rename one.
 
 ### Optional
 
