@@ -221,6 +221,11 @@ func (r *GroupnetResource) Read(ctx context.Context, req resource.ReadRequest, r
 	groupnetName := state.Name.ValueString()
 	groupnetResponse, err := helper.GetGroupnet(ctx, r.client, groupnetName)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error getting the Groupnet - %s", groupnetName),
 			err.Error(),
@@ -295,7 +300,7 @@ func (r *GroupnetResource) Delete(ctx context.Context, req resource.DeleteReques
 		return
 	}
 
-	if err := helper.DeleteGroupnet(ctx, r.client, state.Name.ValueString()); err != nil {
+	if err := helper.DeleteGroupnet(ctx, r.client, state.Name.ValueString()); err != nil && !helper.IsNotFound(err) {
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error deleting the Groupnet - %s", state.Name.ValueString()),
 			err.Error(),

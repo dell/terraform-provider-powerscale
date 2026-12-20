@@ -19,13 +19,13 @@ linkTitle: "powerscale_smartpool_settings"
 page_title: "powerscale_smartpool_settings Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the SmartPools Settings of PowerScale Array. We can Create, Update and Delete the SmartPools Settings using this resource.Note that, SmartPools Settings is the native functionality of PowerScale. When creating the resource, we actually load SmartPools Settings from PowerScale to the resource.
+  This resource is used to manage the SmartPools Settings of PowerScale Array. We can Create, Update and Delete the SmartPools Settings using this resource.Note that, SmartPools Settings is the native functionality of PowerScale. When creating the resource, we actually load SmartPools Settings from PowerScale to the resource. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 ---
 
 # powerscale_smartpool_settings (Resource)
 
 This resource is used to manage the SmartPools Settings of PowerScale Array. We can Create, Update and Delete the SmartPools Settings using this resource.  
-Note that, SmartPools Settings is the native functionality of PowerScale. When creating the resource, we actually load SmartPools Settings from PowerScale to the resource.
+Note that, SmartPools Settings is the native functionality of PowerScale. When creating the resource, we actually load SmartPools Settings from PowerScale to the resource. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 
 
 ## Example Usage

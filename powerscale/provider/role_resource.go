@@ -333,6 +333,11 @@ func (r *RoleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	})
 	roleResponse, err := helper.GetRole(ctx, r.client, roleState)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadRoleErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

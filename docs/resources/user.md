@@ -71,7 +71,8 @@ resource "powerscale_user" "testUser" {
   # uid      = 11000
   # password = "testPassword"
   # roles    = ["SystemAdmin"]
-  # enabled = false
+  # enabled defaults to false (unlike OneFS): an active account says so explicitly.
+  # enabled = true
   # unlock = false
   # email = "testTerraform@dell.com"
   # home_directory = "/ifs/home/testUserResourceSample"
@@ -98,7 +99,7 @@ resource "powerscale_user" "testUser" {
 
 - `domain` (String) Specifies the domain that the object is part of. Cannot be updated.
 - `email` (String) Specifies an email address.
-- `enabled` (Boolean) If true, the authenticated user is enabled.
+- `enabled` (Boolean) If true, the authenticated user is enabled. Defaults to `false`, unlike OneFS (which enables new users): an active account must say so with `enabled = true`.
 - `expiry` (Number) Specifies the Unix Epoch time at which the authenticated user will expire.
 - `gecos` (String) Specifies the GECOS value, which is usually the full name.
 - `home_directory` (String) Specifies a home directory for the user.

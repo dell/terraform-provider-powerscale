@@ -489,6 +489,11 @@ func (r SmbShareResource) Read(ctx context.Context, request resource.ReadRequest
 	})
 	shareResponse, err := helper.GetSmbShare(ctx, r.client, shareID.ValueString(), shareState.Zone.ValueStringPointer())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			response.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.GetSmbShareErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError("Error reading smb share ",

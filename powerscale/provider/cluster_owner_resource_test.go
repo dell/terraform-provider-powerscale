@@ -40,7 +40,7 @@ func TestAccClusterOwnerResourceImport(t *testing.T) {
 			// Create with invalid fields
 			{
 				Config:      ProviderConfig + clusterOwnerResourceConfigInvalid,
-				ExpectError: regexp.MustCompile(`.*Please provide at least one of the following.*`),
+				ExpectError: regexp.MustCompile(`.*must be a valid email.*`),
 			},
 			// Create Success
 			{
@@ -306,6 +306,7 @@ func TestAccClusterOwnerResourceImportMockErr(t *testing.T) {
 
 var clusterOwnerResourceConfigInvalid = `
 resource "powerscale_cluster_owner" "test" {
+	primary_email = "not-an-email"
 }
 `
 

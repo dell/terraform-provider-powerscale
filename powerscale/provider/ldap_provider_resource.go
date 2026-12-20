@@ -691,6 +691,11 @@ func (r *LdapProviderResource) Read(ctx context.Context, req resource.ReadReques
 
 	ldapResponse, err := helper.GetLdapProvider(ctx, r.client, state.Name.ValueString(), "")
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error getting the LdapProvider - %s", state.Name.ValueString()),
 			err.Error(),

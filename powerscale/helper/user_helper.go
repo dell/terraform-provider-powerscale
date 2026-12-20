@@ -299,10 +299,10 @@ func CreateUser(ctx context.Context, client *client.Client, plan *models.UserRes
 
 	body := &powerscale.V1AuthUser{
 		Name:                 plan.Name.ValueString(),
-		Password:             plan.Password.ValueStringPointer(),
-		Enabled:              plan.Enabled.ValueBoolPointer(),
-		PromptPasswordChange: plan.PromptPasswordChange.ValueBoolPointer(),
-		PasswordExpires:      plan.PasswordExpires.ValueBoolPointer(),
+		Password:             KnownStringPointer(plan.Password),
+		Enabled:              KnownBoolPointer(plan.Enabled),
+		PromptPasswordChange: KnownBoolPointer(plan.PromptPasswordChange),
+		PasswordExpires:      KnownBoolPointer(plan.PasswordExpires),
 	}
 	if !plan.Expiry.IsNull() && plan.Expiry.ValueInt64() > 0 {
 		body.Expiry = plan.Expiry.ValueInt64Pointer()
@@ -362,49 +362,49 @@ func UpdateUser(ctx context.Context, client *client.Client, state *models.UserRe
 	}
 
 	body := &powerscale.V1AuthUserExtendedExtended{}
-	if !state.Name.Equal(plan.Name) {
+	if Changed(state.Name, plan.Name) {
 		return fmt.Errorf("may not change user's name")
 	}
-	if !state.SID.Equal(plan.SID) && plan.SID.ValueString() != "" {
+	if Changed(state.SID, plan.SID) && plan.SID.ValueString() != "" {
 		return fmt.Errorf("may not change user's sid")
 	}
-	if !state.UID.Equal(plan.UID) && plan.UID.ValueInt64() > 0 {
+	if Changed(state.UID, plan.UID) && plan.UID.ValueInt64() > 0 {
 		if !plan.QueryForce.ValueBool() {
 			return fmt.Errorf("may not change user's uid without using the force option")
 		}
 		body.Uid = plan.UID.ValueInt64Pointer()
 	}
-	if !state.Expiry.Equal(plan.Expiry) && plan.Expiry.ValueInt64() > 0 {
+	if Changed(state.Expiry, plan.Expiry) && plan.Expiry.ValueInt64() > 0 {
 		body.Expiry = plan.Expiry.ValueInt64Pointer()
 	}
-	if !state.Email.Equal(plan.Email) {
+	if Changed(state.Email, plan.Email) {
 		body.Email = plan.Email.ValueStringPointer()
 	}
-	if !state.Enabled.Equal(plan.Enabled) {
+	if Changed(state.Enabled, plan.Enabled) {
 		body.Enabled = plan.Enabled.ValueBoolPointer()
 	}
-	if !state.PasswordExpires.Equal(plan.PasswordExpires) {
+	if Changed(state.PasswordExpires, plan.PasswordExpires) {
 		body.PasswordExpires = plan.PasswordExpires.ValueBoolPointer()
 	}
-	if !state.PromptPasswordChange.Equal(plan.PromptPasswordChange) {
+	if Changed(state.PromptPasswordChange, plan.PromptPasswordChange) {
 		body.PromptPasswordChange = plan.PromptPasswordChange.ValueBoolPointer()
 	}
-	if !state.Gecos.Equal(plan.Gecos) && plan.Gecos.ValueString() != "" {
+	if Changed(state.Gecos, plan.Gecos) && plan.Gecos.ValueString() != "" {
 		body.Gecos = plan.Gecos.ValueStringPointer()
 	}
-	if !state.HomeDirectory.Equal(plan.HomeDirectory) && plan.HomeDirectory.ValueString() != "" {
+	if Changed(state.HomeDirectory, plan.HomeDirectory) && plan.HomeDirectory.ValueString() != "" {
 		body.HomeDirectory = plan.HomeDirectory.ValueStringPointer()
 	}
 	if !plan.Password.IsNull() && plan.Password.ValueString() != state.Password.ValueString() {
 		body.Password = plan.Password.ValueStringPointer()
 	}
-	if !state.Shell.Equal(plan.Shell) && plan.Shell.ValueString() != "" {
+	if Changed(state.Shell, plan.Shell) && plan.Shell.ValueString() != "" {
 		body.Shell = plan.Shell.ValueStringPointer()
 	}
-	if !state.UnLock.Equal(plan.UnLock) {
+	if Changed(state.UnLock, plan.UnLock) {
 		body.Unlock = plan.UnLock.ValueBoolPointer()
 	}
-	if !state.PrimaryGroup.Equal(plan.PrimaryGroup) && plan.PrimaryGroup.ValueString() != "" {
+	if Changed(state.PrimaryGroup, plan.PrimaryGroup) && plan.PrimaryGroup.ValueString() != "" {
 		primaryGroupName := plan.PrimaryGroup.ValueString()
 		body.PrimaryGroup = &powerscale.V1AuthAccessAccessItemFileGroup{Name: &primaryGroupName}
 	}

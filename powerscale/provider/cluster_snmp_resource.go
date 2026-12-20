@@ -21,7 +21,6 @@ import (
 	powerscale "dell/powerscale-go-client"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/boolvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -65,10 +64,10 @@ func (r *ClusterSnmpResource) Schema(ctx context.Context, req resource.SchemaReq
 		// This description is used by the documentation generator and the language server.
 		MarkdownDescription: "This resource is used to manage the Cluster SNMP settings of PowerScale Array." +
 			" We can Create, Update and Delete the Cluster SNMP using this resource." +
-			" We can also import the existing Cluster SNMP settings from PowerScale array.",
+			" We can also import the existing Cluster SNMP settings from PowerScale array." + singletonDestroyNote,
 		Description: "This resource is used to manage the Cluster SNMP settings of PowerScale Array." +
 			" We can Create, Update and Delete the Cluster SNMP using this resource." +
-			" We can also import the existing Cluster SNMP settings from PowerScale array.",
+			" We can also import the existing Cluster SNMP settings from PowerScale array." + singletonDestroyNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:         "ID of the Cluster SNMP.",
@@ -90,21 +89,19 @@ func (r *ClusterSnmpResource) Schema(ctx context.Context, req resource.SchemaReq
 			},
 			"snmp_v1_v2c_access": schema.BoolAttribute{
 				Description: "The SNMPv1/v2c access for the Cluster SNMP." +
-					" Also requires `read_only_community`.",
+					" When true, also requires read_only_community.",
 				MarkdownDescription: "The SNMPv1/v2c access for the Cluster SNMP." +
-					" Also requires `read_only_community`.",
-				Computed:   true,
-				Optional:   true,
-				Validators: []validator.Bool{boolvalidator.AlsoRequires(path.MatchRoot("read_only_community"))},
+					" When true, also requires `read_only_community`.",
+				Computed: true,
+				Optional: true,
 			},
 			"snmp_v3_access": schema.BoolAttribute{
 				Description: "The SNMPv3 access for the Cluster SNMP." +
-					" Also requires snmp_v3_password.",
+					" When true, also requires snmp_v3_password.",
 				MarkdownDescription: "The SNMPv3 access for the Cluster SNMP." +
-					" Also requires snmp_v3_password.",
-				Computed:   true,
-				Optional:   true,
-				Validators: []validator.Bool{boolvalidator.AlsoRequires(path.MatchRoot("snmp_v3_password"))},
+					" When true, also requires `snmp_v3_password`.",
+				Computed: true,
+				Optional: true,
 			},
 			"snmp_v3_password": schema.StringAttribute{
 				Description:         "The SNMPv3 authentication password for the Cluster SNMP.",
@@ -370,6 +367,16 @@ func (r *ClusterSnmpResource) ValidateConfig(ctx context.Context, req resource.V
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+
+	// Only an access that is turned on needs its credentials: false is a valid value on its own.
+	if cfg.SnmpV1V2cAccess.ValueBool() && cfg.ReadOnlyCommunity.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("read_only_community"),
+			"Missing read_only_community", "read_only_community is required when snmp_v1_v2c_access is true.")
+	}
+	if cfg.SnmpV3Access.ValueBool() && cfg.SnmpV3Password.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("snmp_v3_password"),
+			"Missing SNMPv3 password", "snmp_v3_password is required when snmp_v3_access is true.")
 	}
 
 	if !cfg.Service.IsUnknown() && cfg.Service.ValueBool() {

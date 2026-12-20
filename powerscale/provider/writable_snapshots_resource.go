@@ -150,6 +150,11 @@ func (r *WritableSnapshotResource) Read(ctx context.Context, req resource.ReadRe
 	// fetch writable snapshot settings
 	writableSnapshotResponse, err := helper.GetWritableSnapshot(ctx, r.client, state.DstPath.ValueString())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadWritableSnapshotErrorMsg + " with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

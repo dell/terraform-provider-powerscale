@@ -89,6 +89,15 @@ func UpdateGroupnetImportState(ctx context.Context, groupnetModel *models.Groupn
 	if err = CopyFields(ctx, groupnetResponse, groupnetModel); err != nil {
 		return
 	}
+	// dns_search and dns_servers are Optional without Computed: an unset list is null in the
+	// configuration while OneFS returns []. Import null so that the imported state matches a
+	// configuration (or a generated one) that leaves them out.
+	if len(groupnetModel.DNSSearch.Elements()) == 0 {
+		groupnetModel.DNSSearch = types.ListNull(types.StringType)
+	}
+	if len(groupnetModel.DNSServers.Elements()) == 0 {
+		groupnetModel.DNSServers = types.ListNull(types.StringType)
+	}
 
 	groupnetModel.DNSResolverRotate = types.BoolValue(false)
 	if groupnetResponse.HasDnsOptions() {

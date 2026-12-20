@@ -371,6 +371,11 @@ func (r *NetworkPoolResource) Read(ctx context.Context, req resource.ReadRequest
 	})
 	poolResponse, err := helper.GetNetworkPool(ctx, r.client, poolState)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadNetworkPoolErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(
@@ -519,7 +524,7 @@ func (r *NetworkPoolResource) Delete(ctx context.Context, req resource.DeleteReq
 		"networkPoolID": poolID,
 	})
 	err := helper.DeleteNetworkPool(ctx, r.client, poolState.Name.ValueString(), poolState.Groupnet.ValueString(), poolState.Subnet.ValueString())
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteNetworkPoolErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

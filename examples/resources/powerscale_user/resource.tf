@@ -39,7 +39,8 @@ resource "powerscale_user" "testUser" {
   # uid      = 11000
   # password = "testPassword"
   # roles    = ["SystemAdmin"]
-  # enabled = false
+  # enabled defaults to false (unlike OneFS): an active account says so explicitly.
+  # enabled = true
   # unlock = false
   # email = "testTerraform@dell.com"
   # home_directory = "/ifs/home/testUserResourceSample"

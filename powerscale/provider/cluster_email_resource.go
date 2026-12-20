@@ -60,11 +60,11 @@ func (r *ClusterEmailResource) Schema(ctx context.Context, req resource.SchemaRe
 		MarkdownDescription: "This resource is used to manage the Cluster Email Settings entity of PowerScale Array. " +
 			"PowerScale Cluster Email Settings provide the ability to configure email settings on the cluster." +
 			"We can Create, Update and Delete the Cluster Email Settings using this resource. We can also import existing Cluster Email Settings from PowerScale array. " +
-			"Note that, Cluster Email Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Email Settings from PowerScale to the resource state. ",
+			"Note that, Cluster Email Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Email Settings from PowerScale to the resource state. " + singletonDestroyNote,
 		Description: "This resource is used to manage the Cluster Email Settings entity of PowerScale Array. " +
 			"PowerScale Cluster Email Settings provide the ability to configure email settings on the cluster." +
 			"We can Create, Update and Delete the Cluster Email Settings using this resource. We can also import existing Cluster Email Settings from PowerScale array. " +
-			"Note that, Cluster Email Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Email Settings from PowerScale to the resource state. ",
+			"Note that, Cluster Email Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Email Settings from PowerScale to the resource state. " + singletonDestroyNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:         "ID of the Cluster Email Settings.",
@@ -113,6 +113,7 @@ func (r *ClusterEmailResource) Schema(ctx context.Context, req resource.SchemaRe
 						MarkdownDescription: "Password to authenticate with if SMTP authentication is being used.",
 						Optional:            true,
 						Computed:            true,
+						Sensitive:           true,
 					},
 					"smtp_auth_security": schema.StringAttribute{
 						Description:         "The type of secure communication protocol to use if SMTP is being used.  If 'none', plain text will be used, if 'starttls', the encrypted STARTTLS protocol will be used.",
@@ -120,7 +121,7 @@ func (r *ClusterEmailResource) Schema(ctx context.Context, req resource.SchemaRe
 						Optional:            true,
 						Computed:            true,
 						Validators: []validator.String{
-							stringvalidator.OneOf("none", "starttls"),
+							stringvalidator.OneOf("none", "starttls", "smtps"),
 						},
 					},
 					"smtp_auth_username": schema.StringAttribute{
@@ -189,6 +190,10 @@ func (r *ClusterEmailResource) Create(ctx context.Context, req resource.CreateRe
 
 	state, diags := helper.ManageClusterEmail(ctx, r.client, plan)
 	resp.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		// One PUT: on error nothing changed, keep the prior state.
+		return
+	}
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -224,6 +229,10 @@ func (r *ClusterEmailResource) Update(ctx context.Context, req resource.UpdateRe
 
 	state, diags := helper.ManageClusterEmail(ctx, r.client, plan)
 	resp.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		// One PUT: on error nothing changed, keep the prior state.
+		return
+	}
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)

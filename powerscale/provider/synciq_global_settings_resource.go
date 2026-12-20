@@ -92,9 +92,9 @@ func (r *SyncIQGlobalSettingsResource) ConfigValidators(ctx context.Context) []r
 func (r *SyncIQGlobalSettingsResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "This resource is used to manage the SyncIQ Global Settings entity of PowerScale Array. " +
-			"We can Update the SyncIQ Global Settings using this resource. We can also import existing SyncIQ Global Settings from PowerScale array. ",
+			"We can Update the SyncIQ Global Settings using this resource. We can also import existing SyncIQ Global Settings from PowerScale array. " + singletonDestroyNote,
 		Description: "This resource is used to manage the SyncIQ Global Settings entity of PowerScale Array. " +
-			"We can Update the SyncIQ Global Settings using this resource. We can also import existing SyncIQ Global Settings from PowerScale array. ",
+			"We can Update the SyncIQ Global Settings using this resource. We can also import existing SyncIQ Global Settings from PowerScale array. " + singletonDestroyNote,
 		Attributes: map[string]schema.Attribute{
 			"preferred_rpo_alert": schema.Int64Attribute{
 				Description:         "If specified, display as default RPO Alert value for new policy creation via WebUI.",

@@ -18,6 +18,7 @@ limitations under the License.
 package helper
 
 import (
+	// Embedded IANA database: the provider must resolve cluster time zones on any OS.
 	"context"
 	powerscale "dell/powerscale-go-client"
 	"fmt"
@@ -26,6 +27,7 @@ import (
 	"terraform-provider-powerscale/powerscale/constants"
 	"terraform-provider-powerscale/powerscale/models"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -56,7 +58,26 @@ func UpdateClusterTimeZone(ctx context.Context, client *client.Client, V3Timezon
 }
 
 // ManageClusterTime for common operation for the Create and Update.
-func ManageClusterTime(ctx context.Context, client *client.Client, plan models.ClusterTime) (state models.ClusterTime, resp diag.Diagnostics) {
+// clusterLocation returns the time zone currently set on the cluster.
+func clusterLocation(ctx context.Context, client *client.Client) (*time.Location, error) {
+	timezone, err := GetClusterTimeZone(ctx, client)
+	if err != nil {
+		return nil, fmt.Errorf("could not read the cluster time zone: %w", err)
+	}
+	if timezone == nil || timezone.Settings == nil || timezone.Settings.Path == nil || *timezone.Settings.Path == "" {
+		return time.UTC, nil
+	}
+	location, err := time.LoadLocation(*timezone.Settings.Path)
+	if err != nil {
+		return nil, fmt.Errorf("unknown cluster time zone %q: %w", *timezone.Settings.Path, err)
+	}
+	return location, nil
+}
+
+// ManageClusterTime applies the time zone, then the date and time when sendDateTime is true.
+// date/time are a one-shot setting (the clock moves on), so they must only be sent when the
+// practitioner changed them: re-sending a stale value would set the cluster clock back.
+func ManageClusterTime(ctx context.Context, client *client.Client, plan models.ClusterTime, sendDateTime bool) (state models.ClusterTime, resp diag.Diagnostics) {
 	var timeUpdate powerscale.V3ClusterTimeExtended
 	var timezoneUpdate powerscale.V3TimezoneRegionTimezone
 
@@ -87,14 +108,20 @@ func ManageClusterTime(ctx context.Context, client *client.Client, plan models.C
 
 	}
 
-	if !plan.Date.IsNull() && plan.Date.ValueString() != "" && !plan.Time.IsNull() && plan.Time.ValueString() != "" {
+	if sendDateTime && !plan.Date.IsNull() && plan.Date.ValueString() != "" && !plan.Time.IsNull() && plan.Time.ValueString() != "" {
 
 		// Combine date and time into one string
 		dateTimeStr := plan.Date.ValueString() + " " + plan.Time.ValueString()
 
-		// Parse the combined string into a time.Time object
+		// date and time are wall-clock values in the cluster time zone (the one just applied),
+		// not UTC: parsing them as UTC shifts the clock by the zone offset.
+		location, err := clusterLocation(ctx, client)
+		if err != nil {
+			resp.AddError("Error updating cluster time", err.Error())
+			return state, resp
+		}
 		layout := "01/02/2006 15:04"
-		t, err := time.Parse(layout, dateTimeStr)
+		t, err := time.ParseInLocation(layout, dateTimeStr, location)
 		if err != nil {
 			errStr := constants.UpdateClusterTimeSettingsErrorMsg + "with error: "
 			message := GetErrorString(err, errStr)

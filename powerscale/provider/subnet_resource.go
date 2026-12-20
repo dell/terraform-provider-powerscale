@@ -275,6 +275,11 @@ func (r SubnetResource) Read(ctx context.Context, request resource.ReadRequest, 
 
 	subnet, err := helper.GetSubnet(ctx, r.client, subnetState.Name.ValueString(), subnetState.Groupnet.ValueString())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			response.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.GetSubnetErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError("Error reading subnet ",
@@ -393,7 +398,7 @@ func (r SubnetResource) Delete(ctx context.Context, request resource.DeleteReque
 		"groupnet name": subnetState.Groupnet,
 	})
 	err := helper.DeleteSubnet(ctx, r.client, subnetState.Name.ValueString(), subnetState.Groupnet.ValueString())
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteSubnetErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError("Error deleting subnet ",
