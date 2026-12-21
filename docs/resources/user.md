@@ -70,7 +70,6 @@ resource "powerscale_user" "testUser" {
 
   # Optional parameters when creating and updating. 
   # uid      = 11000
-  # password = "testPassword"
   # roles    = ["SystemAdmin"]
   # enabled defaults to false (unlike OneFS): an active account says so explicitly.
   # enabled = true
@@ -84,6 +83,38 @@ resource "powerscale_user" "testUser" {
   # expiry = 123456
   # gecos = "testFullName"
 }
+
+# Password: by default Terraform does not manage it (leave password_wo out).
+# To let Terraform set and rotate it, use the write-only argument (Terraform 1.11 or later):
+# the value is never stored in the plan or the state. Bump password_wo_version to send it again.
+# The deprecated `password` argument stores the secret in clear in the state: avoid it.
+resource "powerscale_user" "withPassword" {
+  name                = "testUserWithPassword"
+  enabled             = true
+  password_wo         = var.user_password
+  password_wo_version = 1
+}
+
+variable "user_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+# With a secret manager, read the password through an ephemeral resource (Terraform 1.10 or
+# later) so that it never lands in the plan or the state either, e.g. HashiCorp Vault:
+#
+# ephemeral "vault_kv_secret_v2" "svc" {
+#   mount = "secret"
+#   name  = "powerscale/svc-backup"
+# }
+#
+# resource "powerscale_user" "svcBackup" {
+#   name                = "svc-backup"
+#   enabled             = true
+#   password_wo         = ephemeral.vault_kv_secret_v2.svc.data["password"]
+#   password_wo_version = 3 # increment when the secret changes in Vault
+# }
 
 # After the execution of above resource block, user would have been created on the PowerScale array. 
 # For more information, Please check the terraform state file.
@@ -104,8 +135,10 @@ resource "powerscale_user" "testUser" {
 - `expiry` (Number) Specifies the Unix Epoch time at which the authenticated user will expire.
 - `gecos` (String) Specifies the GECOS value, which is usually the full name.
 - `home_directory` (String) Specifies a home directory for the user.
-- `password` (String, Sensitive) Sets or Changes the password for the user.
+- `password` (String, Sensitive, Deprecated) Sets or Changes the password for the user. Deprecated: the value is stored in clear in the Terraform state, use `password_wo` and `password_wo_version` instead.
 - `password_expires` (Boolean) If true, the password is allowed to expire.
+- `password_wo` (String, Sensitive) Write-only password for the user: never stored in the Terraform plan or state (Terraform 1.11 or later). It is sent to the cluster on creation and whenever `password_wo_version` changes.
+- `password_wo_version` (Number) Version of `password_wo`. Change it (for example increment it) to send a new `password_wo` to the cluster.
 - `primary_group` (String) Specifies the name of the primary group.
 - `prompt_password_change` (Boolean) If true, Prompts the user to change their password at the next login.
 - `query_force` (Boolean) If true, skip validation checks when creating user. Need to be true, when changing user UID.
@@ -187,5 +220,8 @@ terraform import powerscale_user.testUser userName
 # Example2:
 terraform import powerscale_user.testUser zoneID:userName
 # after running this command, populate the name field and other required parameters in the config file to start managing this resource.
+# OneFS never returns passwords: an import leaves the password unmanaged. Keep password_wo out of
+# the configuration to leave the current password alone. If password_wo is set, the first apply
+# after the import sends it (password_wo_version cannot be imported), replacing the current one.
 # Note: running "terraform show" after importing shows the current config/state of the resource. You can copy/paste that config to make it easier to manage the resource.
 ```

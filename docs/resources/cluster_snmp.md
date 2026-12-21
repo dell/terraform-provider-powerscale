@@ -80,10 +80,13 @@ resource "powerscale_cluster_snmp" "example_snmp_settings" {
 
 - `read_only_community` (String) The read-only community string for the Cluster SNMP.
 - `snmp_v1_v2c_access` (Boolean) The SNMPv1/v2c access for the Cluster SNMP. When true, also requires `read_only_community`.
-- `snmp_v3_access` (Boolean) The SNMPv3 access for the Cluster SNMP. When true, also requires `snmp_v3_password`.
+- `snmp_v3_access` (Boolean) The SNMPv3 access for the Cluster SNMP. When true, also requires `snmp_v3_password_wo` (or the deprecated `snmp_v3_password`).
 - `snmp_v3_auth_protocol` (String) The SNMPv3 authentication protocol for the Cluster SNMP. Accepted values are `MD5`and `SHA`.
-- `snmp_v3_password` (String, Sensitive) The SNMPv3 authentication password for the Cluster SNMP.
-- `snmp_v3_priv_password` (String, Sensitive) The SNMPv3 privacy protocol password for the Cluster SNMP.
+- `snmp_v3_password` (String, Sensitive, Deprecated) The SNMPv3 authentication password for the Cluster SNMP.
+- `snmp_v3_password_wo` (String, Sensitive) Write-only SNMPv3 authentication password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `snmp_v3_password_wo_version` changes.
+- `snmp_v3_password_wo_version` (Number) Version of `snmp_v3_password_wo` and `snmp_v3_priv_password_wo`. Change it (for example increment it) to send them to the cluster again.
+- `snmp_v3_priv_password` (String, Sensitive, Deprecated) The SNMPv3 privacy protocol password for the Cluster SNMP.
+- `snmp_v3_priv_password_wo` (String, Sensitive) Write-only SNMPv3 privacy protocol password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `snmp_v3_password_wo_version` changes.
 - `snmp_v3_priv_protocol` (String) The SNMPv3 privacy protocol for the Cluster SNMP.
 - `snmp_v3_read_only_user` (String) The SNMPv3 read-only user for the Cluster SNMP.
 - `snmp_v3_security_level` (String) The SNMPv3 security level for the Cluster SNMP.
