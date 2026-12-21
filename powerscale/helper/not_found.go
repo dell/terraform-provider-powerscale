@@ -23,6 +23,8 @@ import (
 	"strings"
 
 	powerscale "dell/powerscale-go-client"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 )
 
 // notFoundStatus is the HTTP status line the PowerScale client uses as error text for a 404.
@@ -46,4 +48,15 @@ func IsNotFound(err error) bool {
 		return apiErrValue.Error() == notFoundStatus
 	}
 	return strings.Contains(err.Error(), notFoundStatus)
+}
+
+// IsNotFoundDiags reports whether diags hold an error built from a 404 Not Found API answer,
+// for the helpers that return diagnostics instead of an error.
+func IsNotFoundDiags(diags diag.Diagnostics) bool {
+	for _, d := range diags.Errors() {
+		if strings.Contains(d.Detail(), notFoundStatus) {
+			return true
+		}
+	}
+	return false
 }

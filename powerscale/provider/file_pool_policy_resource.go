@@ -442,6 +442,11 @@ func (r *FilePoolPolicyResource) Read(ctx context.Context, req resource.ReadRequ
 	} else {
 		policyResponse, err := helper.GetFilePoolPolicy(ctx, r.client, state.Name.ValueString())
 		if err != nil {
+			if helper.IsNotFound(err) {
+				tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+				resp.State.RemoveResource(ctx)
+				return
+			}
 			resp.Diagnostics.AddError(fmt.Sprintf("Error getting the File Pool Policy - %s", state.Name.ValueString()), err.Error())
 			return
 		}
@@ -530,7 +535,7 @@ func (r *FilePoolPolicyResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 	if !state.IsDefaultPolicy.ValueBool() {
-		if err := helper.DeleteFilePoolPolicy(ctx, r.client, state.Name.ValueString()); err != nil {
+		if err := helper.DeleteFilePoolPolicy(ctx, r.client, state.Name.ValueString()); err != nil && !helper.IsNotFound(err) {
 			resp.Diagnostics.AddError(fmt.Sprintf("Error deleting the File Pool Policy - %s", state.Name.ValueString()), err.Error())
 			return
 		}

@@ -98,6 +98,10 @@ func UpdateGroupnetImportState(ctx context.Context, groupnetModel *models.Groupn
 	if len(groupnetModel.DNSServers.Elements()) == 0 {
 		groupnetModel.DNSServers = types.ListNull(types.StringType)
 	}
+	// Same for description: OneFS returns "" when unset, and "" is not a valid configuration value.
+	if strings.TrimSpace(groupnetModel.Description.ValueString()) == "" {
+		groupnetModel.Description = types.StringNull()
+	}
 
 	groupnetModel.DNSResolverRotate = types.BoolValue(false)
 	if groupnetResponse.HasDnsOptions() {

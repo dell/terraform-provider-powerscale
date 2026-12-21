@@ -518,6 +518,9 @@ func (r *SupportAssistResource) Create(ctx context.Context, request resource.Cre
 
 	state, diags := helper.ManageSupportAssist(ctx, r.client, plan)
 	response.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		return
+	}
 
 	// Save updated data into Terraform state
 	response.Diagnostics.Append(response.State.Set(ctx, &state)...)
@@ -559,6 +562,10 @@ func (r *SupportAssistResource) Update(ctx context.Context, request resource.Upd
 
 	state, diags := helper.ManageSupportAssist(ctx, r.client, plan)
 	response.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		// Keep the prior state: the next plan reads the cluster and shows what is left to apply.
+		return
+	}
 
 	// Save updated data into Terraform state
 	response.Diagnostics.Append(response.State.Set(ctx, &state)...)

@@ -156,6 +156,11 @@ func (r *StoragepoolTierResource) Read(ctx context.Context, req resource.ReadReq
 	}
 
 	diags := helper.ReadStoragepoolTier(ctx, r.client, &state)
+	if helper.IsNotFoundDiags(diags) {
+		tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -247,7 +252,7 @@ func (r *StoragepoolTierResource) Delete(ctx context.Context, req resource.Delet
 	}
 	deleteParam := r.client.PscaleOpenAPIClient.StoragepoolApi.DeleteStoragepoolv16StoragepoolTier(ctx, strconv.FormatInt(data.Id.ValueInt64(), 10))
 	_, err := deleteParam.Execute()
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteStoragepoolTierErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(
