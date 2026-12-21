@@ -86,6 +86,7 @@ func (r *ClusterSnmpResource) Schema(ctx context.Context, req resource.SchemaReq
 				MarkdownDescription: "The read-only community string for the Cluster SNMP.",
 				Computed:            true,
 				Optional:            true,
+				Sensitive:           true,
 			},
 			"snmp_v1_v2c_access": schema.BoolAttribute{
 				Description: "The SNMPv1/v2c access for the Cluster SNMP." +

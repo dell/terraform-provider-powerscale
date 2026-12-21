@@ -28,6 +28,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 // testAccSessionClient returns a PAPI client using session authentication, which every
@@ -125,4 +126,115 @@ resource "powerscale_user_group" "rename" {
 			},
 		},
 	})
+}
+
+// TestAccUserAndGroupResourceConfiguredSID checks that a user and a group can be created with a
+// configured sid: the schema requires the "SID:" prefix, which OneFS refuses on creation.
+func TestAccUserAndGroupResourceConfiguredSID(t *testing.T) {
+	const userSID, groupSID = "SID:S-1-5-21-4077187308-910586671-2528345510-19981", "SID:S-1-5-21-4077187308-910586671-2528345510-19982"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user" "sid" {
+	name     = "tfaccUserSID"
+	password = "Tfacc-Passw0rd!"
+	sid      = "%s"
+}
+resource "powerscale_user_group" "sid" {
+	name = "tfaccGroupSID"
+	sid  = "%s"
+}
+`, userSID, groupSID),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("powerscale_user.sid", "sid", userSID),
+					resource.TestCheckResourceAttr("powerscale_user_group.sid", "sid", groupSID),
+				),
+			},
+		},
+	})
+}
+
+// importNoDriftSteps creates the resources of config, then imports res with an import block and the
+// id returned by importID: the testing framework fails unless the import plans no change, i.e. the
+// import stores what a configuration leaving the Optional attributes out does (null, not the empty
+// values OneFS answers).
+func importNoDriftSteps(config, res string, importID resource.ImportStateIdFunc) []resource.TestStep {
+	return []resource.TestStep{
+		{Config: config},
+		{
+			Config:            config,
+			ResourceName:      res,
+			ImportState:       true,
+			ImportStateKind:   resource.ImportBlockWithID,
+			ImportStateIdFunc: importID,
+		},
+	}
+}
+
+func importIDFromState(res string) resource.ImportStateIdFunc {
+	return func(s *terraform.State) (string, error) {
+		return s.RootModule().Resources[res].Primary.ID, nil
+	}
+}
+
+// TestAccImportNoDrift checks that importing role, filesystem, filepool policy, SMB share and quota
+// plans no change when the configuration leaves their Optional attributes out.
+func TestAccImportNoDrift(t *testing.T) {
+	const fs = `
+resource "powerscale_filesystem" "fs" {
+	directory_path = "/ifs/data"
+	name           = "tfaccImportNoDrift"
+	group = { id = "GID:0", name = "wheel", type = "group" }
+	owner = { id = "UID:0", name = "root", type = "user" }
+}
+`
+	cases := map[string]struct {
+		config, res string
+		id          resource.ImportStateIdFunc
+	}{
+		"role": {`
+resource "powerscale_role" "r" {
+	name = "tfaccImportNoDrift"
+}
+`, "powerscale_role.r", importIDFromState("powerscale_role.r")},
+		"filesystem": {fs, "powerscale_filesystem.fs", importIDFromState("powerscale_filesystem.fs")},
+		"filepool_policy": {`
+resource "powerscale_filepool_policy" "fp" {
+	name = "tfaccImportNoDrift"
+	file_matching_pattern = {
+		or_criteria = [{ and_criteria = [{ operator = "==", type = "name", value = "tfacc*" }] }]
+	}
+}
+`, "powerscale_filepool_policy.fp", importIDFromState("powerscale_filepool_policy.fp")},
+		"smb_share": {`
+resource "powerscale_smb_share" "s" {
+	name = "tfaccImportNoDrift"
+	path = "/ifs/data"
+	permissions = [{
+		permission = "read", permission_type = "allow"
+		trustee = { id = "SID:S-1-1-0", name = "Everyone", type = "wellknown" }
+	}]
+}
+`, "powerscale_smb_share.s", importIDFromState("powerscale_smb_share.s")},
+		"quota": {fs + `
+resource "powerscale_quota" "q" {
+	path              = "/ifs/data/tfaccImportNoDrift"
+	type              = "directory"
+	include_snapshots = false
+	depends_on        = [powerscale_filesystem.fs]
+}
+`, "powerscale_quota.q", importIDFromState("powerscale_quota.q")},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck:                 func() { testAccPreCheck(t) },
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps:                    importNoDriftSteps(ProviderConfig+c.config, c.res, c.id),
+			})
+		})
+	}
 }

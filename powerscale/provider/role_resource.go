@@ -609,7 +609,12 @@ func (r *RoleResource) ImportState(ctx context.Context, req resource.ImportState
 	}
 
 	roleState.ID = types.StringValue(roleID)
-	roleState.Zone = types.StringValue(zoneID)
+	// zone is Optional only: without a zone in the import ID it stays null, as in a configuration
+	// that leaves it out (an empty string would plan "" -> null after every import).
+	roleState.Zone = types.StringNull()
+	if zoneID != "" {
+		roleState.Zone = types.StringValue(zoneID)
+	}
 	tflog.Debug(ctx, "calling get role by ID", map[string]interface{}{
 		"roleID": roleState.ID,
 	})

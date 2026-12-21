@@ -72,6 +72,7 @@ func (d *NtpServerDataSource) Schema(ctx context.Context, req datasource.SchemaR
 							Description:         "Key value from key_file that maps to this server.",
 							MarkdownDescription: "Key value from key_file that maps to this server.",
 							Computed:            true,
+							Sensitive:           true,
 						},
 						"name": schema.StringAttribute{
 							Description:         "NTP server name.",

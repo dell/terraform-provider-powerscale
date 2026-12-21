@@ -326,7 +326,8 @@ func CreateUser(ctx context.Context, client *client.Client, plan *models.UserRes
 		body.Shell = plan.Shell.ValueStringPointer()
 	}
 	if !plan.SID.IsNull() && plan.SID.ValueString() != "" {
-		body.Sid = plan.SID.ValueStringPointer()
+		// The schema (like OneFS answers) uses "SID:S-1-...", but OneFS refuses the prefix on creation.
+		body.Sid = powerscale.PtrString(strings.TrimPrefix(plan.SID.ValueString(), "SID:"))
 	}
 	if !plan.PrimaryGroup.IsNull() && plan.PrimaryGroup.ValueString() != "" {
 		primaryGroupName := plan.PrimaryGroup.ValueString()

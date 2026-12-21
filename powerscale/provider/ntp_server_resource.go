@@ -67,6 +67,7 @@ func (r *NtpServerResource) Schema(ctx context.Context, req resource.SchemaReque
 				MarkdownDescription: "Key value from key_file that maps to this server.",
 				Optional:            true,
 				Computed:            true,
+				Sensitive:           true,
 			},
 			"name": schema.StringAttribute{
 				Description:         "NTP server name. Changing it replaces the server: OneFS cannot rename one.",

@@ -688,7 +688,12 @@ func (r SmbShareResource) ImportState(ctx context.Context, request resource.Impo
 		)
 		return
 	}
-	model.Zone = types.StringValue(zoneName)
+	// zone is Optional only: without a zone in the import ID it stays null, as in a configuration
+	// that leaves it out (an empty string would plan "" -> null after every import).
+	model.Zone = types.StringNull()
+	if zoneName != "" {
+		model.Zone = types.StringValue(zoneName)
+	}
 	response.Diagnostics.Append(response.State.Set(ctx, model)...)
 	if response.Diagnostics.HasError() {
 		return

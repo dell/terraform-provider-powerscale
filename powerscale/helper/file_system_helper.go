@@ -567,7 +567,9 @@ func UpdateFileSystemResourceImportState(ctx context.Context, id string, state *
 	state.DirectoryPath = types.StringValue("/" + dir)
 	state.Overwrite = types.BoolValue(false)
 	state.Recursive = types.BoolValue(true)
-	state.AccessControl = state.Mode
+	// access_control is an Optional-only input (the actual permissions are the computed mode): it
+	// stays null, as in a configuration that leaves it out. A configured value is applied once.
+	state.AccessControl = types.StringNull()
 }
 
 // GetDirectoryPath Gets the final directory path(dirPath+dirName).

@@ -73,7 +73,7 @@ resource "powerscale_ntpserver" "ntp_server_test" {
 
 ### Optional
 
-- `key` (String) Key value from key_file that maps to this server.
+- `key` (String, Sensitive) Key value from key_file that maps to this server.
 
 ### Read-Only
 

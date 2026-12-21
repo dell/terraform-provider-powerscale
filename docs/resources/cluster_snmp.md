@@ -78,7 +78,7 @@ resource "powerscale_cluster_snmp" "example_snmp_settings" {
 
 ### Optional
 
-- `read_only_community` (String) The read-only community string for the Cluster SNMP.
+- `read_only_community` (String, Sensitive) The read-only community string for the Cluster SNMP.
 - `snmp_v1_v2c_access` (Boolean) The SNMPv1/v2c access for the Cluster SNMP. When true, also requires `read_only_community`.
 - `snmp_v3_access` (Boolean) The SNMPv3 access for the Cluster SNMP. When true, also requires `snmp_v3_password`.
 - `snmp_v3_auth_protocol` (String) The SNMPv3 authentication protocol for the Cluster SNMP. Accepted values are `MD5`and `SHA`.

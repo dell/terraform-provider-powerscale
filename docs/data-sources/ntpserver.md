@@ -98,5 +98,5 @@ Optional:
 Read-Only:
 
 - `id` (String) Field ID.
-- `key` (String) Key value from key_file that maps to this server.
+- `key` (String, Sensitive) Key value from key_file that maps to this server.
 - `name` (String) NTP server name.

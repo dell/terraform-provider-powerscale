@@ -728,9 +728,13 @@ func (r QuotaResource) ImportState(ctx context.Context, request resource.ImportS
 	tflog.Debug(ctx, "updating read quota state", map[string]interface{}{
 		"QuotaResponse": quotaResponse,
 	})
-	quotaState := r.model(quotaResponse.Quotas[0], models.QuotaResource{
-		Zone: types.StringValue(zoneName),
-	})
+	// zone is Optional only: without a zone in the import ID it stays null, as in a configuration
+	// that leaves it out (an empty string would plan "" -> null after every import).
+	zone := types.StringNull()
+	if zoneName != "" {
+		zone = types.StringValue(zoneName)
+	}
+	quotaState := r.model(quotaResponse.Quotas[0], models.QuotaResource{Zone: zone})
 	response.Diagnostics.Append(response.State.Set(ctx, quotaState)...)
 	tflog.Info(ctx, "importing quota completed")
 }
