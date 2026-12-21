@@ -20,7 +20,8 @@ limitations under the License.
 
 # PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.
 resource "powerscale_user" "testUser" {
-  # Required name for creating
+  # Required name for creating. It cannot be changed afterwards: OneFS cannot rename a user, so a new
+  # name fails the plan. To use another name, delete this resource and create a new one.
   name = "testUserResourceSample"
 
   # Optional query_force. If true, skip validation checks when creating user. The force option is required for user ID changes.
@@ -37,9 +38,9 @@ resource "powerscale_user" "testUser" {
 
   # Optional parameters when creating and updating. 
   # uid      = 11000
-  # password = "testPassword"
   # roles    = ["SystemAdmin"]
-  # enabled = false
+  # enabled defaults to false (unlike OneFS): an active account says so explicitly.
+  # enabled = true
   # unlock = false
   # email = "testTerraform@dell.com"
   # home_directory = "/ifs/home/testUserResourceSample"
@@ -50,6 +51,38 @@ resource "powerscale_user" "testUser" {
   # expiry = 123456
   # gecos = "testFullName"
 }
+
+# Password: by default Terraform does not manage it (leave password_wo out).
+# To let Terraform set and rotate it, use the write-only argument (Terraform 1.11 or later):
+# the value is never stored in the plan or the state. Bump password_wo_version to send it again.
+# The deprecated `password` argument stores the secret in clear in the state: avoid it.
+resource "powerscale_user" "withPassword" {
+  name                = "testUserWithPassword"
+  enabled             = true
+  password_wo         = var.user_password
+  password_wo_version = 1
+}
+
+variable "user_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+# With a secret manager, read the password through an ephemeral resource (Terraform 1.10 or
+# later) so that it never lands in the plan or the state either, e.g. HashiCorp Vault:
+#
+# ephemeral "vault_kv_secret_v2" "svc" {
+#   mount = "secret"
+#   name  = "powerscale/svc-backup"
+# }
+#
+# resource "powerscale_user" "svcBackup" {
+#   name                = "svc-backup"
+#   enabled             = true
+#   password_wo         = ephemeral.vault_kv_secret_v2.svc.data["password"]
+#   password_wo_version = 3 # increment when the secret changes in Vault
+# }
 
 # After the execution of above resource block, user would have been created on the PowerScale array. 
 # For more information, Please check the terraform state file. 

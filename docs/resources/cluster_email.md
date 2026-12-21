@@ -19,12 +19,12 @@ linkTitle: "powerscale_cluster_email"
 page_title: "powerscale_cluster_email Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the Cluster Email Settings entity of PowerScale Array. PowerScale Cluster Email Settings provide the ability to configure email settings on the cluster.We can Create, Update and Delete the Cluster Email Settings using this resource. We can also import existing Cluster Email Settings from PowerScale array. Note that, Cluster Email Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Email Settings from PowerScale to the resource state.
+  This resource is used to manage the Cluster Email Settings entity of PowerScale Array. PowerScale Cluster Email Settings provide the ability to configure email settings on the cluster.We can Create, Update and Delete the Cluster Email Settings using this resource. We can also import existing Cluster Email Settings from PowerScale array. Note that, Cluster Email Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Email Settings from PowerScale to the resource state.  Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 ---
 
 # powerscale_cluster_email (Resource)
 
-This resource is used to manage the Cluster Email Settings entity of PowerScale Array. PowerScale Cluster Email Settings provide the ability to configure email settings on the cluster.We can Create, Update and Delete the Cluster Email Settings using this resource. We can also import existing Cluster Email Settings from PowerScale array. Note that, Cluster Email Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Email Settings from PowerScale to the resource state.
+This resource is used to manage the Cluster Email Settings entity of PowerScale Array. PowerScale Cluster Email Settings provide the ability to configure email settings on the cluster.We can Create, Update and Delete the Cluster Email Settings using this resource. We can also import existing Cluster Email Settings from PowerScale array. Note that, Cluster Email Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Email Settings from PowerScale to the resource state.  Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 
 
 ## Example Usage
@@ -98,7 +98,9 @@ Optional:
 - `mail_relay` (String) The address of the SMTP server to be used for relaying the notification messages.  An SMTP server is required in order to send notifications.  If this string is empty, no emails will be sent.
 - `mail_sender` (String) The full email address that will appear as the sender of notification messages.
 - `mail_subject` (String) The subject line for notification messages from this cluster.
-- `smtp_auth_passwd` (String) Password to authenticate with if SMTP authentication is being used.
+- `smtp_auth_passwd` (String, Sensitive, Deprecated) Password to authenticate with if SMTP authentication is being used. Deprecated: use `smtp_auth_passwd_wo`.
+- `smtp_auth_passwd_wo` (String, Sensitive) Write-only SMTP password: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `smtp_auth_passwd_wo_version` changes.
+- `smtp_auth_passwd_wo_version` (Number) Version of `smtp_auth_passwd_wo`. Change it (for example increment it) to send the password to the cluster again.
 - `smtp_auth_security` (String) The type of secure communication protocol to use if SMTP is being used.  If 'none', plain text will be used, if 'starttls', the encrypted STARTTLS protocol will be used.
 - `smtp_auth_username` (String) Username to authenticate with if SMTP authentication is being used.
 - `smtp_port` (Number) The port on the SMTP server to be used for relaying the notification messages.

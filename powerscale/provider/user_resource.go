@@ -27,11 +27,17 @@ import (
 	"terraform-provider-powerscale/powerscale/helper"
 	"terraform-provider-powerscale/powerscale/models"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -43,6 +49,18 @@ var (
 	_ resource.ResourceWithConfigure   = &UserResource{}
 	_ resource.ResourceWithImportState = &UserResource{}
 )
+
+// userRenameDetail explains why a name change fails the plan: OneFS cannot rename a user, and
+// deleting it to create it under the new name would be a new user with a new SID and UID.
+const userRenameDetail = "OneFS cannot rename a user, so changing name is not allowed. Deleting the user and " +
+	"creating it under the new name would make a new user with a new SID and UID: its files, ACLs, group memberships and roles would not " +
+	"follow it. To use another name: remove this resource (delete its block and apply, or terraform destroy " +
+	"-target), then create a powerscale_user with the new name and the required configuration (set uid to keep the same UID)."
+
+// userRenameNote documents the restriction in the resource description.
+const userRenameNote = " Renaming is not supported: OneFS cannot rename a user. Changing name fails the plan; to use " +
+	"another name, delete this resource and create a new powerscale_user with the required configuration. The new " +
+	"user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over."
 
 // NewUserResource creates a new resource.
 func NewUserResource() resource.Resource {
@@ -62,8 +80,8 @@ func (r *UserResource) Metadata(ctx context.Context, req resource.MetadataReques
 // Schema describes the resource arguments.
 func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.",
-		Description:         "This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.",
+		MarkdownDescription: "This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations." + userRenameNote,
+		Description:         "This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations." + userRenameNote,
 
 		Attributes: map[string]schema.Attribute{
 			"query_force": schema.BoolAttribute{
@@ -85,59 +103,89 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Description:         "Specifies the authentication provider that the object belongs to.",
 				MarkdownDescription: "Specifies the authentication provider that the object belongs to.",
 				Computed:            true,
+				// the zone's local provider is renamed with the zone
+				PlanModifiers: []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("query_zone"))},
 			},
 			"id": schema.StringAttribute{
 				Description:         "Specifies the user ID.",
 				MarkdownDescription: "Specifies the user ID.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"name": schema.StringAttribute{
-				Description:         "Specifies a user name. Cannot be updated.",
-				MarkdownDescription: "Specifies a user name. Cannot be updated.",
+				Description:         "Specifies a user name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a user. To use another name, delete this resource and create a new user.",
+				MarkdownDescription: "Specifies a user name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a user. To use another name, delete this resource and create a new user.",
 				Required:            true,
+				PlanModifiers:       []planmodifier.String{helper.RejectStringChange(userRenameDetail)},
 			},
 			"uid": schema.Int64Attribute{
 				Description:         "Specifies a numeric user identifier.",
 				MarkdownDescription: "Specifies a numeric user identifier.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"email": schema.StringAttribute{
 				Description:         "Specifies an email address.",
 				MarkdownDescription: "Specifies an email address.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"enabled": schema.BoolAttribute{
-				Description:         "If true, the authenticated user is enabled.",
-				MarkdownDescription: "If true, the authenticated user is enabled.",
+				Description:         "If true, the authenticated user is enabled. Defaults to false, unlike OneFS (which enables new users): an active account must say so with enabled = true.",
+				MarkdownDescription: "If true, the authenticated user is enabled. Defaults to `false`, unlike OneFS (which enables new users): an active account must say so with `enabled = true`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"expiry": schema.Int64Attribute{
 				Description:         "Specifies the Unix Epoch time at which the authenticated user will expire.",
 				MarkdownDescription: "Specifies the Unix Epoch time at which the authenticated user will expire.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"gecos": schema.StringAttribute{
 				Description:         "Specifies the GECOS value, which is usually the full name.",
 				MarkdownDescription: "Specifies the GECOS value, which is usually the full name.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"home_directory": schema.StringAttribute{
 				Description:         "Specifies a home directory for the user.",
 				MarkdownDescription: "Specifies a home directory for the user.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"password": schema.StringAttribute{
-				Description:         "Sets or Changes the password for the user.",
-				MarkdownDescription: "Sets or Changes the password for the user.",
+				Description:         "Sets or Changes the password for the user. Deprecated: the value is stored in clear in the Terraform state, use password_wo and password_wo_version instead.",
+				MarkdownDescription: "Sets or Changes the password for the user. Deprecated: the value is stored in clear in the Terraform state, use `password_wo` and `password_wo_version` instead.",
 				Optional:            true,
 				Sensitive:           true,
+				DeprecationMessage:  "The password is stored in clear in the Terraform state. Use password_wo and password_wo_version instead (Terraform 1.11 or later).",
+				Validators: []validator.String{
+					stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("password_wo")),
+					stringvalidator.ConflictsWith(path.MatchRoot("password_wo")),
+				},
+			},
+			"password_wo": schema.StringAttribute{
+				Description:         "Write-only password for the user: never stored in the Terraform plan or state (Terraform 1.11 or later). It is sent to the cluster on creation and whenever password_wo_version changes.",
+				MarkdownDescription: "Write-only password for the user: never stored in the Terraform plan or state (Terraform 1.11 or later). It is sent to the cluster on creation and whenever `password_wo_version` changes.",
+				Optional:            true,
+				Sensitive:           true,
+				WriteOnly:           true,
+			},
+			"password_wo_version": schema.Int64Attribute{
+				Description:         "Version of password_wo. Change it (for example increment it) to send a new password_wo to the cluster.",
+				MarkdownDescription: "Version of `password_wo`. Change it (for example increment it) to send a new `password_wo` to the cluster.",
+				Optional:            true,
+				Validators: []validator.Int64{
+					int64validator.AlsoRequires(path.MatchRoot("password_wo")),
+				},
 			},
 			"password_expires": schema.BoolAttribute{
 				Description:         "If true, the password is allowed to expire.",
@@ -145,6 +193,7 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(true),
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"prompt_password_change": schema.BoolAttribute{
 				Description:         "If true, Prompts the user to change their password at the next login.",
@@ -152,12 +201,14 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"shell": schema.StringAttribute{
 				Description:         "Specifies a path to the shell for the user.",
 				MarkdownDescription: "Specifies a path to the shell for the user.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"unlock": schema.BoolAttribute{
 				Description:         "If true, the user account should be unlocked.",
@@ -175,22 +226,26 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				MarkdownDescription: "Specifies the name of the primary group.",
 				Computed:            true,
 				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"dn": schema.StringAttribute{
 				Description:         "Specifies a principal name for the user.",
 				MarkdownDescription: "Specifies a principal name for the user.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"dns_domain": schema.StringAttribute{
 				Description:         "Specifies the DNS domain.",
 				MarkdownDescription: "Specifies the DNS domain.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"domain": schema.StringAttribute{
 				Description:         "Specifies the domain that the object is part of. Cannot be updated.",
 				MarkdownDescription: "Specifies the domain that the object is part of. Cannot be updated.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"expired": schema.BoolAttribute{
 				Description:         "If true, the authenticated user has expired.",
@@ -201,6 +256,7 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Description:         "Specifies a group identifier.",
 				MarkdownDescription: "Specifies a group identifier.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Object{helper.UseStateUnlessChanged(path.Root("primary_group"))},
 				AttributeTypes: map[string]attr.Type{
 					"name": types.StringType,
 					"id":   types.StringType,
@@ -211,6 +267,7 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Description:         "Specifies the persona of the primary group.",
 				MarkdownDescription: "Specifies the persona of the primary group.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Object{helper.UseStateUnlessChanged(path.Root("primary_group"))},
 				AttributeTypes: map[string]attr.Type{
 					"name": types.StringType,
 					"id":   types.StringType,
@@ -221,12 +278,14 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Description:         "Specifies a user name.",
 				MarkdownDescription: "Specifies a user name.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"sid": schema.StringAttribute{
 				Description:         "Specifies a security identifier. Cannot be updated.",
 				MarkdownDescription: "Specifies a security identifier. Cannot be updated.",
 				Computed:            true,
 				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Validators: []validator.String{
 					stringvalidator.RegexMatches(
 						regexp.MustCompile(`^SID`), "must start with 'SID:'",
@@ -237,26 +296,31 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Description:         "Specifies the object type.",
 				MarkdownDescription: "Specifies the object type.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"upn": schema.StringAttribute{
 				Description:         "Specifies a principal name for the user.",
 				MarkdownDescription: "Specifies a principal name for the user.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"generated_gid": schema.BoolAttribute{
 				Description:         "If true, the GID was generated.",
 				MarkdownDescription: "If true, the GID was generated.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"generated_uid": schema.BoolAttribute{
 				Description:         "If true, the UID was generated.",
 				MarkdownDescription: "If true, the UID was generated.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"generated_upn": schema.BoolAttribute{
 				Description:         "If true, the UPN was generated.",
 				MarkdownDescription: "If true, the UPN was generated.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"locked": schema.BoolAttribute{
 				Description:         "If true, indicates that the account is locked.",
@@ -272,6 +336,7 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Description:         "Specifies whether the password for the user can be changed.",
 				MarkdownDescription: "Specifies whether the password for the user can be changed.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"max_password_age": schema.Int64Attribute{
 				Description:         "Specifies the maximum time in seconds allowed before the password expires.",
@@ -334,7 +399,12 @@ func (r *UserResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 
 	userName := plan.Name.ValueString()
-	err := helper.CreateUser(ctx, r.client, &plan)
+	var passwordWO types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password_wo"), &passwordWO)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	err := helper.CreateUser(ctx, r.client, &plan, helper.KnownStringPointer(passwordWO))
 	if err != nil {
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error creating the User - %s", userName),
@@ -378,6 +448,11 @@ func (r *UserResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	userName := plan.Name.ValueString()
 	result, err := helper.GetUserWithZone(ctx, r.client, userName, plan.QueryZone.ValueString())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error getting the User - %s", userName),
 			err.Error(),
@@ -423,7 +498,16 @@ func (r *UserResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 
 	userName := state.Name.ValueString()
-	if err := helper.UpdateUser(ctx, r.client, &state, &plan); err != nil {
+	var passwordWO *string
+	if !plan.PasswordWOVersion.Equal(state.PasswordWOVersion) {
+		var configured types.String
+		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password_wo"), &configured)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		passwordWO = helper.KnownStringPointer(configured)
+	}
+	if err := helper.UpdateUser(ctx, r.client, &state, &plan, passwordWO); err != nil {
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error updating the User - %s", userName),
 			err.Error(),
@@ -484,7 +568,7 @@ func (r *UserResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		_ = helper.RemoveUserRoleWithZone(ctx, r.client, role, state.UID.ValueInt64(), state.QueryZone.ValueString())
 	}
 
-	if err := helper.DeleteUserWithZone(ctx, r.client, state.Name.ValueString(), state.QueryZone.ValueString()); err != nil {
+	if err := helper.DeleteUserWithZone(ctx, r.client, state.Name.ValueString(), state.QueryZone.ValueString()); err != nil && !helper.IsNotFound(err) {
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error deleting the User - %s", state.Name.ValueString()),
 			err.Error(),

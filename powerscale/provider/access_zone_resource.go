@@ -21,6 +21,7 @@ import (
 	"context"
 	powerscale "dell/powerscale-go-client"
 	"fmt"
+	"slices"
 	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
@@ -284,6 +285,14 @@ func (r *AccessZoneResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
+	// The zone is looked up in the list: a zone deleted outside Terraform is just missing from it.
+	if !slices.ContainsFunc(result.Zones, func(z powerscale.V3ZoneExtended) bool {
+		return z.Name != nil && *z.Name == plan.Name.ValueString()
+	}) {
+		tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	state, err := helper.GetSpecificZone(ctx, plan.Name.ValueString(), result.Zones)
 
 	if err != nil {
@@ -384,7 +393,7 @@ func (r *AccessZoneResource) Delete(ctx context.Context, req resource.DeleteRequ
 	}
 	deleteParam := r.client.PscaleOpenAPIClient.ZonesApi.DeleteZonesv3Zone(ctx, data.ID.ValueString())
 	_, err := deleteParam.Execute()
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteAccessZoneErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

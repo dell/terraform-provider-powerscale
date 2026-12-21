@@ -61,9 +61,9 @@ func (r *NamespaceACLResource) Schema(ctx context.Context, req resource.SchemaRe
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
 		MarkdownDescription: "This resource is used to manage the Namespace ACL on PowerScale Array. We can Create, Update and Delete the Namespace ACL using this resource. " +
-			"We can also import the existing Namespace ACL from PowerScale array. Note that, when creating the resource, we actually load Namespace ACL from PowerScale to the resource state.",
+			"We can also import the existing Namespace ACL from PowerScale array. Note that, when creating the resource, we actually load Namespace ACL from PowerScale to the resource state." + singletonDestroyNote,
 		Description: "This resource is used to manage the Namespace ACL on PowerScale Array. We can Create, Update and Delete the Namespace ACL using this resource. " +
-			"We can also import the existing Namespace ACL from PowerScale array. Note that, when creating the resource, we actually load Namespace ACL from PowerScale to the resource state.",
+			"We can also import the existing Namespace ACL from PowerScale array. Note that, when creating the resource, we actually load Namespace ACL from PowerScale to the resource state." + singletonDestroyNote,
 		Attributes: map[string]schema.Attribute{
 			"namespace": schema.StringAttribute{
 				Required:            true,
@@ -422,6 +422,11 @@ func (r *NamespaceACLResource) Read(ctx context.Context, req resource.ReadReques
 	tflog.Debug(ctx, "calling get namespace acl")
 	namespaceACLResponse, err := helper.GetNamespaceACL(ctx, r.client, namespaceACLState)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadNamespaceACLErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

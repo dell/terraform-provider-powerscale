@@ -38,6 +38,47 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
+// nullifyUnknownField sets field to the null value of its type when it holds an unknown value.
+func nullifyUnknownField(ctx context.Context, field reflect.Value) {
+	if !field.IsValid() || !field.CanSet() {
+		return
+	}
+	value, ok := field.Interface().(attr.Value)
+	if !ok || !value.IsUnknown() {
+		return
+	}
+	var null attr.Value
+	switch v := value.(type) {
+	case types.String:
+		null = types.StringNull()
+	case types.Bool:
+		null = types.BoolNull()
+	case types.Int64:
+		null = types.Int64Null()
+	case types.Int32:
+		null = types.Int32Null()
+	case types.Float64:
+		null = types.Float64Null()
+	case types.Float32:
+		null = types.Float32Null()
+	case types.Number:
+		null = types.NumberNull()
+	case types.List:
+		null = types.ListNull(v.ElementType(ctx))
+	case types.Set:
+		null = types.SetNull(v.ElementType(ctx))
+	case types.Map:
+		null = types.MapNull(v.ElementType(ctx))
+	case types.Object:
+		null = types.ObjectNull(v.AttributeTypes(ctx))
+	default:
+		return
+	}
+	if field.Type() == reflect.TypeOf(null) {
+		field.Set(reflect.ValueOf(null))
+	}
+}
+
 // CopyFields copy the source of a struct to destination of struct with terraform types.
 // Unsigned integers are not properly handled.
 func CopyFields(ctx context.Context, source, destination interface{}) error {
@@ -77,10 +118,12 @@ func CopyFields(ctx context.Context, source, destination interface{}) error {
 			sourceField = sourceField.Elem()
 		}
 		if !sourceField.IsValid() {
-			tflog.Error(ctx, "source field is not valid", map[string]interface{}{
+			tflog.Debug(ctx, "source field is not set in the API response", map[string]interface{}{
 				"sourceFieldTag": sourceFieldTag,
-				"sourceField":    sourceField,
 			})
+			// The API omitted the field: a value still unknown in the destination must become
+			// null, an unknown value left after apply is rejected by Terraform.
+			nullifyUnknownField(ctx, getFieldByTfTag(destinationValue.Elem(), sourceFieldTag))
 			continue
 		}
 

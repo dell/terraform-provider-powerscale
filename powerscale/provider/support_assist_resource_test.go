@@ -153,13 +153,17 @@ func TestAccSupportAssistResourceValidation(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
+			// Empty contact blocks are what generating the configuration of a pristine cluster
+			// produces: they must plan without error.
 			{
-				Config:      ProviderConfig + withoutContact,
-				ExpectError: regexp.MustCompile(`.*Please provide at least one of the following: primary, secondary.*`),
+				Config:             ProviderConfig + withoutContact,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
 			},
 			{
-				Config:      ProviderConfig + withoutPrimary,
-				ExpectError: regexp.MustCompile(`.*Please provide at least one of the following: email, first_name, last_name, language, phone.*`),
+				Config:             ProviderConfig + withoutPrimary,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
 			},
 			{
 				Config:      ProviderConfig + withoutTelemetry,
@@ -221,6 +225,8 @@ resource "powerscale_support_assist" "test" {
   	accepted_terms          = true
 	connections = {
 		mode = "direct"
+		# OneFS refuses to enable SupportAssist without at least one network pool (400).
+		network_pools = ["subnet0:pool0"]
 	}
 }
 `

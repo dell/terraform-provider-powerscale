@@ -333,6 +333,11 @@ func (r *FileSystemResource) Read(ctx context.Context, req resource.ReadRequest,
 	meta, err := helper.GetDirectoryMetadata(ctx, r.client, dirPath)
 
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadFileSystemErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError("Error getting the metadata for the filesystem", message)
@@ -379,7 +384,7 @@ func (r *FileSystemResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 	dirPath := helper.GetDirectoryPath(plan.DirectoryPath.ValueString(), plan.Name.ValueString())
-	if err := helper.DeleteFileSystem(ctx, r.client, dirPath); err != nil {
+	if err := helper.DeleteFileSystem(ctx, r.client, dirPath); err != nil && !helper.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error Deleting filesystem", err.Error())
 		return
 	}

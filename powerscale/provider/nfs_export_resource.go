@@ -865,6 +865,11 @@ func (r NfsExportResource) Read(ctx context.Context, request resource.ReadReques
 	})
 	exportResponse, err := helper.GetNFSExport(ctx, r.client, exportState)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			response.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.GetNfsExportErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError("Error reading nfs export ",

@@ -77,11 +77,11 @@ func (r *S3ZoneSettingsResource) Schema(_ context.Context, _ resource.SchemaRequ
 		MarkdownDescription: "This resource is used to manage the S3 Zone Settings entity of the PowerScale Array." +
 			" PowerScale S3 Zone Setting map to access zone configuration which provide default location for creating s3 buckets." +
 			" We can Create, Update and Delete the S3 Zone Setting using this resource." +
-			" We can also import an existing S3 Zone Settings from PowerScale array.",
+			" We can also import an existing S3 Zone Settings from PowerScale array." + singletonDestroyNote,
 		Description: "This resource is used to manage the S3 Zone Settings entity of the PowerScale Array." +
 			" PowerScale S3 Zone Setting map to access zone configuration which provide default location for creating s3 buckets." +
 			" We can Create, Update and Delete the S3 Zone Setting using this resource." +
-			" We can also import an existing S3 Zone Settings from PowerScale array.",
+			" We can also import an existing S3 Zone Settings from PowerScale array." + singletonDestroyNote,
 		Attributes: S3ZoneSettingsSchema(),
 	}
 }

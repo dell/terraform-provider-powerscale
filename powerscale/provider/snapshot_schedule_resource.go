@@ -238,6 +238,11 @@ func (r SnapshotScheduleResource) Read(ctx context.Context, request resource.Rea
 
 	result, err := helper.GetSpecificSnapshotSchedule(ctx, r.client, plan.ID.ValueString())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			response.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadSnapshotScheduleErrorMessage + " with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError(

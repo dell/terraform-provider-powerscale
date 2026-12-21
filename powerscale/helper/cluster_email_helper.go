@@ -55,7 +55,7 @@ func UpdateV21ClusterEmail(ctx context.Context, client *client.Client, v21Cluste
 }
 
 // ManageClusterEmail manages the create and update of cluster email.
-func ManageClusterEmail(ctx context.Context, client *client.Client, plan models.ClusterEmail) (state models.ClusterEmail, resp diag.Diagnostics) {
+func ManageClusterEmail(ctx context.Context, client *client.Client, plan models.ClusterEmail, passwdWO *string) (state models.ClusterEmail, resp diag.Diagnostics) {
 
 	var toUpdate powerscale.V1ClusterEmailExtended
 	// Get param from tf input
@@ -68,6 +68,10 @@ func ManageClusterEmail(ctx context.Context, client *client.Client, plan models.
 			fmt.Sprintf("Could not read cluster email param with error: %s", message),
 		)
 		return state, resp
+	}
+
+	if passwdWO != nil {
+		toUpdate.SmtpAuthPasswd = passwdWO
 	}
 
 	// if the field is set to empty, set it to null to update back to default
@@ -132,6 +136,7 @@ func ManageClusterEmail(ctx context.Context, client *client.Client, plan models.
 	}
 	state.ID = types.StringValue("cluster_email")
 	state.Settings.SMTPAuthPasswd = plan.Settings.SMTPAuthPasswd
+	state.Settings.SMTPAuthPasswdWOVersion = plan.Settings.SMTPAuthPasswdWOVersion
 	if state.Settings.SMTPAuthPasswd.IsUnknown() {
 		state.Settings.SMTPAuthPasswd = types.StringValue("")
 	}
@@ -167,6 +172,8 @@ func ReadClusterEmail(ctx context.Context, client *client.Client, state *models.
 		)
 		return resp
 	}
+	// CopyFields rebuilds Settings from the API response: keep the attributes the API does not return.
+	passwdWOVersion := state.Settings.SMTPAuthPasswdWOVersion
 	err = CopyFields(ctx, clusterEmail, state)
 	if err != nil {
 		resp.AddError(
@@ -176,6 +183,7 @@ func ReadClusterEmail(ctx context.Context, client *client.Client, state *models.
 		return resp
 	}
 	state.ID = types.StringValue("cluster_email")
+	state.Settings.SMTPAuthPasswdWOVersion = passwdWOVersion
 	if state.Settings.SMTPAuthPasswd.IsUnknown() {
 		state.Settings.SMTPAuthPasswd = types.StringValue("")
 	}

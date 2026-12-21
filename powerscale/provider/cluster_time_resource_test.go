@@ -68,8 +68,8 @@ func TestAccClusterTimeResource(t *testing.T) {
 		t.Fatalf("Failed to load location Asia/Kolkata: %s", err.Error())
 	}
 
-	// Get the current time in UTC
-	now := time.Now().In(loc).Add(-5*time.Hour - 30*time.Minute)
+	// date and time are wall-clock values in the cluster time zone (Asia/Kolkata on the test cluster)
+	now := time.Now().In(loc)
 
 	// Format the date and time
 	dateValue = now.Format("01/02/2006")
@@ -143,8 +143,8 @@ func TestAccClusterTimeResourceMock(t *testing.T) {
 		t.Fatalf("Failed to load location Asia/Kolkata: %s", err.Error())
 	}
 
-	// Get the current time in GMT
-	now := time.Now().In(loc).Add(-5*time.Hour - 27*time.Minute)
+	// date and time are wall-clock values in the cluster time zone (Asia/Kolkata on the test cluster)
+	now := time.Now().In(loc).Add(3 * time.Minute)
 
 	// Format the date and time
 	dateValue = now.Format("01/02/2006")

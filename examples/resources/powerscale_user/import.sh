@@ -20,4 +20,7 @@ terraform import powerscale_user.testUser userName
 # Example2:
 terraform import powerscale_user.testUser zoneID:userName
 # after running this command, populate the name field and other required parameters in the config file to start managing this resource.
+# OneFS never returns passwords: an import leaves the password unmanaged. Keep password_wo out of
+# the configuration to leave the current password alone. If password_wo is set, the first apply
+# after the import sends it (password_wo_version cannot be imported), replacing the current one.
 # Note: running "terraform show" after importing shows the current config/state of the resource. You can copy/paste that config to make it easier to manage the resource.

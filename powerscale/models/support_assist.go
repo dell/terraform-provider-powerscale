@@ -36,6 +36,9 @@ type SupportAssistModel struct {
 	SupportassistEnabled  types.Bool   `tfsdk:"supportassist_enabled"`
 	AccessKey             types.String `tfsdk:"access_key"`
 	Pin                   types.String `tfsdk:"pin"`
+	AccessKeyWO           types.String `tfsdk:"access_key_wo"`
+	PinWO                 types.String `tfsdk:"pin_wo"`
+	AccessKeyWOVersion    types.Int64  `tfsdk:"access_key_wo_version"`
 }
 
 // V16SupportassistSettingsCustomised represents the customized settings for the support assist.

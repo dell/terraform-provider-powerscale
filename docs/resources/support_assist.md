@@ -19,12 +19,12 @@ linkTitle: "powerscale_support_assist"
 page_title: "powerscale_support_assist Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale.
+  This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying. Enabling requires accepted_terms = true and at least one network pool; provisioning (access_key_wo/pin_wo) additionally requires the service to be enabled and reaches Dell's back end. Disabling (supportassist_enabled = false, in the same apply as removing the network pools if wanted) stops reporting to Dell; settings, terms and pools go back as configured. What stays after disabling: the SupportAssistRole role created by OneFS at the first activation (member: the built-in ese account, privileges Platform API read and Remote Support write); contact email, phone and language, which OneFS can never clear once set; and, per Dell's documentation, enabling permanently disables the legacy Secure Remote Services (SRS).
 ---
 
 # powerscale_support_assist (Resource)
 
-This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale.
+This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying. Enabling requires `accepted_terms = true` and at least one network pool; provisioning (`access_key_wo`/`pin_wo`) additionally requires the service to be enabled and reaches Dell's back end. Disabling (`supportassist_enabled = false`, in the same apply as removing the network pools if wanted) stops reporting to Dell; settings, terms and pools go back as configured. What stays after disabling: the `SupportAssistRole` role created by OneFS at the first activation (member: the built-in `ese` account, privileges Platform API read and Remote Support write); contact `email`, `phone` and `language`, which OneFS can never clear once set; and, per Dell's documentation, enabling permanently disables the legacy Secure Remote Services (SRS).
 
 
 ## Example Usage
@@ -100,13 +100,16 @@ resource "powerscale_support_assist" "test" {
 ### Optional
 
 - `accepted_terms` (Boolean) Set T&C accepted or rejected status
-- `access_key` (String) SupportAssist access key
+- `access_key` (String, Sensitive, Deprecated) SupportAssist access key
+- `access_key_wo` (String, Sensitive) Write-only SupportAssist access key: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent with `pin_wo` on creation and whenever `access_key_wo_version` changes.
+- `access_key_wo_version` (Number) Version of `access_key_wo` and `pin_wo`. Change it (for example increment it) to provision the cluster again.
 - `automatic_case_creation` (Boolean) True indicates automatic case creation is enabled
 - `connections` (Attributes) (see [below for nested schema](#nestedatt--connections))
 - `contact` (Attributes) (see [below for nested schema](#nestedatt--contact))
 - `enable_download` (Boolean) True indicates downloads are enabled
 - `enable_remote_support` (Boolean) Allow remote support.
-- `pin` (String) SupportAssist pin
+- `pin` (String, Sensitive, Deprecated) SupportAssist pin
+- `pin_wo` (String, Sensitive) Write-only SupportAssist pin: never stored in the Terraform plan or state (Terraform 1.11 or later).
 - `supportassist_enabled` (Boolean) Whether SupportAssist is enabled
 - `telemetry` (Attributes) (see [below for nested schema](#nestedatt--telemetry))
 

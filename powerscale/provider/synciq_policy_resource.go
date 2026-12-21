@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 // Ensure provider defined types fully satisfy framework interfaces.
@@ -143,6 +144,11 @@ func (s *synciqPolicyResource) Read(ctx context.Context, req resource.ReadReques
 	}
 
 	state, dgs := s.GetStateByID(ctx, oldState.ID.ValueString())
+	if helper.IsNotFoundDiags(dgs) {
+		tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	state.Password = oldState.Password
 	resp.Diagnostics.Append(dgs...)
 	if resp.Diagnostics.HasError() {
@@ -217,7 +223,7 @@ func (s *synciqPolicyResource) Delete(ctx context.Context, req resource.DeleteRe
 	}
 
 	err := helper.DeleteSyncIQPolicy(ctx, s.client, state.ID.ValueString())
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := "Could not delete syncIQ Policy with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

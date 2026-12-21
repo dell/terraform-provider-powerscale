@@ -19,6 +19,7 @@ import (
 	"fmt"
 	. "github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
 	"regexp"
@@ -153,9 +154,15 @@ func TestAccNtpServerResourceErrorUpdate(t *testing.T) {
 				},
 				ExpectError: regexp.MustCompile("mock error"),
 			},
+			// OneFS cannot rename an NTP server: a new name replaces it
 			{
-				Config:      ProviderConfig + NtpServerUpdatePreCheckConfig,
-				ExpectError: regexp.MustCompile(".*Should not provide parameters for creating*."),
+				Config: ProviderConfig + NtpServerUpdatePreCheckConfig,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("powerscale_ntpserver.ntp_server_test", plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("powerscale_ntpserver.ntp_server_test", "name", "updated-"+ntpServerName),
 			},
 		},
 	})
@@ -231,7 +238,7 @@ func TestAccNtpServerResourceErrorReadState(t *testing.T) {
 	})
 }
 
-var ntpServerName = "ntp_server_at_test"
+var ntpServerName = "ntp-server-at-test.example.com"
 var ntpServerKey = "ntp_server_key"
 
 var NtpServerResourceConfig = fmt.Sprintf(`
@@ -260,4 +267,4 @@ resource "powerscale_ntpserver" "ntp_server_test" {
 	name = "%s"
 	key = "%s"
 }
-`, ntpServerName+"_updated", ntpServerKey)
+`, "updated-"+ntpServerName, ntpServerKey)

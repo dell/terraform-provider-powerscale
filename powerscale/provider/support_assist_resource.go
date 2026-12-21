@@ -34,6 +34,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -90,6 +91,7 @@ func (r *SupportAssistResource) ConfigValidators(ctx context.Context) []resource
 			path.MatchRoot("accepted_terms"),
 			path.MatchRoot("access_key"),
 			path.MatchRoot("pin"),
+			path.MatchRoot("access_key_wo"),
 		),
 		resourcevalidator.RequiredTogether(
 			path.MatchRoot("access_key"),
@@ -109,28 +111,8 @@ func (r *SupportAssistResource) ValidateConfig(ctx context.Context, req resource
 		return
 	}
 
-	// Check if contact details are provided
-	if !config.Contact.IsNull() {
-		contact := models.Contact{}
-		if err := config.Contact.As(ctx, &contact, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true}); err != nil {
-			resp.Diagnostics.AddError(
-				"Error reading contact configuration",
-				fmt.Sprintf("unable to read contact configuration: %s", err),
-			)
-			return
-		}
-
-		if contact.Primary.IsNull() && contact.Secondary.IsNull() {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("contact"),
-				"Please provide at least one of the following: primary, secondary",
-				"",
-			)
-		}
-
-		r.validateContact(ctx, contact.Primary, resp)
-		r.validateContact(ctx, contact.Secondary, resp)
-	}
+	// An empty contact (or an empty primary/secondary block) manages nothing: it is what
+	// generating the configuration of a pristine cluster produces, so it stays valid.
 
 	// Check if telemetry details are provided
 	if !config.Telemetry.IsNull() {
@@ -183,30 +165,12 @@ func (r *SupportAssistResource) ValidateConfig(ctx context.Context, req resource
 	}
 }
 
-// validateContact checks the contact details.
-func (r *SupportAssistResource) validateContact(ctx context.Context, contact basetypes.ObjectValue, resp *resource.ValidateConfigResponse) {
-	var details models.ContactDetails
-
-	resp.Diagnostics.Append(contact.As(ctx, &details, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})...)
-
-	if !contact.IsNull() {
-		if details.Email.IsNull() && details.FirstName.IsNull() && details.LastName.IsNull() &&
-			details.Language.IsNull() && details.Phone.IsNull() {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("contact"),
-				"Please provide at least one of the following: email, first_name, last_name, language, phone",
-				"",
-			)
-		}
-	}
-}
-
 // Schema defines the schema for the resource.
 func (r *SupportAssistResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale.",
-		Description:         "This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale.",
+		MarkdownDescription: "This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale." + singletonDestroyNote + supportAssistLifecycleNote,
+		Description:         "This resource is used to manage the Support Assist settings of PowerScale Array. We can Create, Update and Delete the Support Assist settings using this resource. Note that, Support Assist settings is the native functionality of PowerScale." + singletonDestroyNote + supportAssistLifecycleNote,
 		Attributes:          SupportAssistResourceSchema(),
 	}
 }
@@ -218,6 +182,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 			Description:         "Placeholder ID",
 			MarkdownDescription: "Placeholder ID",
 			Computed:            true,
+			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
 		"supportassist_enabled": schema.BoolAttribute{
 			Optional:            true,
@@ -269,9 +234,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 							Computed:            true,
 							Description:         "Contact's first name.",
 							MarkdownDescription: "Contact's first name.",
-							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
-							},
+							Validators:          []validator.String{},
 						},
 						"language": schema.StringAttribute{
 							Optional: true,
@@ -312,9 +275,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 							Computed:            true,
 							Description:         "Contact's last name.",
 							MarkdownDescription: "Contact's last name.",
-							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
-							},
+							Validators:          []validator.String{},
 						},
 					},
 				},
@@ -347,9 +308,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 							Computed:            true,
 							Description:         "Contact's first name.",
 							MarkdownDescription: "Contact's first name.",
-							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
-							},
+							Validators:          []validator.String{},
 						},
 						"language": schema.StringAttribute{
 							Optional: true,
@@ -390,9 +349,7 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 							Computed:            true,
 							Description:         "Contact's last name.",
 							MarkdownDescription: "Contact's last name.",
-							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
-							},
+							Validators:          []validator.String{},
 						},
 					},
 				},
@@ -533,17 +490,54 @@ func SupportAssistResourceSchema() map[string]schema.Attribute {
 			Description:         "SupportAssist access key",
 			MarkdownDescription: "SupportAssist access key",
 			Optional:            true,
+			Sensitive:           true,
+			DeprecationMessage:  "Stored in clear in the Terraform state. Use access_key_wo, pin_wo and access_key_wo_version instead (Terraform 1.11 or later).",
 			Validators: []validator.String{
-				stringvalidator.LengthAtLeast(1),
+				// OneFS rejects keys longer than 8 bytes (Dell access keys are 8 characters).
+				stringvalidator.LengthBetween(1, 8),
+				stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("access_key_wo")),
+				stringvalidator.ConflictsWith(path.MatchRoot("access_key_wo"), path.MatchRoot("pin_wo")),
 			},
 		},
 		"pin": schema.StringAttribute{
 			Description:         "SupportAssist pin",
 			MarkdownDescription: "SupportAssist pin",
 			Optional:            true,
+			Sensitive:           true,
+			DeprecationMessage:  "Stored in clear in the Terraform state. Use access_key_wo, pin_wo and access_key_wo_version instead (Terraform 1.11 or later).",
 			Validators: []validator.String{
 				stringvalidator.LengthAtLeast(1),
+				stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("pin_wo")),
+				stringvalidator.ConflictsWith(path.MatchRoot("access_key_wo"), path.MatchRoot("pin_wo")),
 			},
+		},
+		"access_key_wo": schema.StringAttribute{
+			Description:         "Write-only SupportAssist access key: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent with pin_wo on creation and whenever access_key_wo_version changes.",
+			MarkdownDescription: "Write-only SupportAssist access key: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent with `pin_wo` on creation and whenever `access_key_wo_version` changes.",
+			Optional:            true,
+			Sensitive:           true,
+			WriteOnly:           true,
+			Validators: []validator.String{
+				// OneFS rejects keys longer than 8 bytes (Dell access keys are 8 characters).
+				stringvalidator.LengthBetween(1, 8),
+				stringvalidator.AlsoRequires(path.MatchRoot("pin_wo")),
+			},
+		},
+		"pin_wo": schema.StringAttribute{
+			Description:         "Write-only SupportAssist pin: never stored in the Terraform plan or state (Terraform 1.11 or later).",
+			MarkdownDescription: "Write-only SupportAssist pin: never stored in the Terraform plan or state (Terraform 1.11 or later).",
+			Optional:            true,
+			Sensitive:           true,
+			WriteOnly:           true,
+			Validators: []validator.String{
+				stringvalidator.LengthAtLeast(1),
+				stringvalidator.AlsoRequires(path.MatchRoot("access_key_wo")),
+			},
+		},
+		"access_key_wo_version": schema.Int64Attribute{
+			Description:         "Version of access_key_wo and pin_wo. Change it (for example increment it) to provision the cluster again.",
+			MarkdownDescription: "Version of `access_key_wo` and `pin_wo`. Change it (for example increment it) to provision the cluster again.",
+			Optional:            true,
 		},
 	}
 }
@@ -557,8 +551,18 @@ func (r *SupportAssistResource) Create(ctx context.Context, request resource.Cre
 		return
 	}
 
-	state, diags := helper.ManageSupportAssist(ctx, r.client, plan)
+	accessKeyWO, wdiags := helper.WriteOnlyString(ctx, request.Config, path.Root("access_key_wo"), true)
+	response.Diagnostics.Append(wdiags...)
+	pinWO, wdiags := helper.WriteOnlyString(ctx, request.Config, path.Root("pin_wo"), true)
+	response.Diagnostics.Append(wdiags...)
+	if response.Diagnostics.HasError() {
+		return
+	}
+	state, diags := helper.ManageSupportAssist(ctx, r.client, plan, accessKeyWO, pinWO)
 	response.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		return
+	}
 
 	// Save updated data into Terraform state
 	response.Diagnostics.Append(response.State.Set(ctx, &state)...)
@@ -598,8 +602,25 @@ func (r *SupportAssistResource) Update(ctx context.Context, request resource.Upd
 		return
 	}
 
-	state, diags := helper.ManageSupportAssist(ctx, r.client, plan)
+	var prior models.SupportAssistModel
+	response.Diagnostics.Append(request.State.Get(ctx, &prior)...)
+	if response.Diagnostics.HasError() {
+		return
+	}
+	sendWO := !plan.AccessKeyWOVersion.Equal(prior.AccessKeyWOVersion)
+	accessKeyWO, wdiags := helper.WriteOnlyString(ctx, request.Config, path.Root("access_key_wo"), sendWO)
+	response.Diagnostics.Append(wdiags...)
+	pinWO, wdiags := helper.WriteOnlyString(ctx, request.Config, path.Root("pin_wo"), sendWO)
+	response.Diagnostics.Append(wdiags...)
+	if response.Diagnostics.HasError() {
+		return
+	}
+	state, diags := helper.ManageSupportAssist(ctx, r.client, plan, accessKeyWO, pinWO)
 	response.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		// Keep the prior state: the next plan reads the cluster and shows what is left to apply.
+		return
+	}
 
 	// Save updated data into Terraform state
 	response.Diagnostics.Append(response.State.Set(ctx, &state)...)

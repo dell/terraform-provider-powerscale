@@ -40,6 +40,10 @@ type ClusterEmailSettings struct {
 	SMTPAuthPasswdSet types.Bool `tfsdk:"smtp_auth_passwd_set"`
 	// Password to authenticate with if SMTP authentication is being used.
 	SMTPAuthPasswd types.String `tfsdk:"smtp_auth_passwd"`
+	// Write-only password, never stored in the plan or the state.
+	SMTPAuthPasswdWO types.String `tfsdk:"smtp_auth_passwd_wo"`
+	// Version of SMTPAuthPasswdWO: the password is sent when it changes.
+	SMTPAuthPasswdWOVersion types.Int64 `tfsdk:"smtp_auth_passwd_wo_version"`
 	// The type of secure communication protocol to use if SMTP is being used.  If 'none', plain text will be used, if 'starttls', the encrypted STARTTLS protocol will be used.
 	SMTPAuthSecurity types.String `tfsdk:"smtp_auth_security"`
 	// Username to authenticate with if SMTP authentication is being used.

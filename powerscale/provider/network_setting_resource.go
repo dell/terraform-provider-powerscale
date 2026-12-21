@@ -60,11 +60,11 @@ func (r *NetworkSettingResource) Schema(ctx context.Context, req resource.Schema
 		MarkdownDescription: "This resource is used to manage the Network Settings entity of PowerScale Array. " +
 			"PowerScale Network Settings provide the ability to configure external network configuration on the cluster." +
 			"We can Create, Update and Delete the Network Settings using this resource. We can also import an existing Network Settings from PowerScale array. " +
-			"Note that, Network Settings is the native functionality of PowerScale. When creating the resource, we actually load Network Settings from PowerScale to the resource state. ",
+			"Note that, Network Settings is the native functionality of PowerScale. When creating the resource, we actually load Network Settings from PowerScale to the resource state. " + singletonDestroyNote,
 		Description: "This resource is used to manage the Network Settings entity of PowerScale Array. " +
 			"PowerScale Network Settings provide the ability to configure external network configuration on the cluster." +
 			"We can Create, Update and Delete the Network Settings using this resource. We can also import an existing Network Settings from PowerScale array. " +
-			"Note that, Network Settings is the native functionality of PowerScale. When creating the resource, we actually load Network Settings from PowerScale to the resource state. ",
+			"Note that, Network Settings is the native functionality of PowerScale. When creating the resource, we actually load Network Settings from PowerScale to the resource state. " + singletonDestroyNote,
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{

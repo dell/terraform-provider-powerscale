@@ -227,6 +227,11 @@ func (r *SnapshotResource) Read(ctx context.Context, req resource.ReadRequest, r
 
 	result, err := helper.GetSpecificSnapshot(ctx, r.client, plan.ID.ValueString())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadSnapshotErrorMessage + " with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

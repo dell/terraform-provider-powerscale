@@ -147,6 +147,11 @@ func (r *NfsAliasResource) Read(ctx context.Context, req resource.ReadRequest, r
 	}
 
 	diags := helper.ReadNfsAlias(ctx, r.client, plan, &state)
+	if helper.IsNotFoundDiags(diags) {
+		tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -225,7 +230,7 @@ func (r *NfsAliasResource) Delete(ctx context.Context, req resource.DeleteReques
 		deleteParam = deleteParam.Zone(data.Zone.ValueString())
 	}
 	_, err := deleteParam.Execute()
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteNfsAliasErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(
