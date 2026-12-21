@@ -82,6 +82,36 @@ func (m useStringStateUnlessChanged) PlanModifyString(ctx context.Context, req p
 	}
 }
 
+// RejectStringChange fails the plan when the attribute of an existing object changes. It is meant
+// for values OneFS cannot update where replacing the object is not a safe substitute (a renamed
+// user would be a new account with a new SID and UID), so the practitioner must delete and create
+// the object explicitly. detail explains why and how.
+func RejectStringChange(detail string) planmodifier.String {
+	return rejectStringChange{detail: detail}
+}
+
+type rejectStringChange struct {
+	detail string
+}
+
+func (m rejectStringChange) Description(_ context.Context) string {
+	return "Fails the plan when the value of an existing object changes: " + m.detail
+}
+
+func (m rejectStringChange) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m rejectStringChange) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	// Creation, destruction and values only known at apply time are not changes of an existing object.
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() || req.StateValue.IsNull() || req.PlanValue.IsUnknown() ||
+		req.PlanValue.Equal(req.StateValue) {
+		return
+	}
+	resp.Diagnostics.AddAttributeError(req.Path,
+		fmt.Sprintf("%s cannot be changed from %s to %s", req.Path, req.StateValue, req.PlanValue), m.detail)
+}
+
 // sourceUnchanged reports whether the string attribute at source is not configured, or configured
 // to its prior state value. The plan handed to a plan modifier is the one before any modifier ran:
 // a computed source that is not configured is still unknown there, so compare the configuration.

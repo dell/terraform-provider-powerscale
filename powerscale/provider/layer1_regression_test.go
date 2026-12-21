@@ -20,6 +20,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"testing"
 
 	"terraform-provider-powerscale/client"
@@ -67,6 +68,60 @@ resource "powerscale_ntpserver" "gone" {
 						plancheck.ExpectResourceAction("powerscale_ntpserver.gone", plancheck.ResourceActionCreate),
 					},
 				},
+			},
+		},
+	})
+}
+
+// TestAccUserResourceRenameRejected checks that renaming a user fails at plan time and leaves the
+// user untouched: OneFS cannot rename a user, and a replacement would be a new account (new SID/UID).
+func TestAccUserResourceRenameRejected(t *testing.T) {
+	config := func(name string) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user" "rename" {
+	name     = "%s"
+	password = "Tfacc-Passw0rd!"
+}
+`, name)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config("tfaccUserRename")},
+			{
+				Config:      config("tfaccUserRenamed"),
+				ExpectError: regexp.MustCompile(`OneFS cannot rename a user`),
+			},
+			{
+				Config: config("tfaccUserRename"),
+				Check:  resource.TestCheckResourceAttr("powerscale_user.rename", "name", "tfaccUserRename"),
+			},
+		},
+	})
+}
+
+// TestAccUserGroupResourceRenameRejected is TestAccUserResourceRenameRejected for user groups.
+func TestAccUserGroupResourceRenameRejected(t *testing.T) {
+	config := func(name string) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user_group" "rename" {
+	name = "%s"
+}
+`, name)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config("tfaccGroupRename")},
+			{
+				Config:      config("tfaccGroupRenamed"),
+				ExpectError: regexp.MustCompile(`OneFS cannot rename a group`),
+			},
+			{
+				Config: config("tfaccGroupRename"),
+				Check:  resource.TestCheckResourceAttr("powerscale_user_group.rename", "name", "tfaccGroupRename"),
 			},
 		},
 	})

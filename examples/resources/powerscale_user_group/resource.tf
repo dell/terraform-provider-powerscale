@@ -20,7 +20,8 @@ limitations under the License.
 
 # PowerScale User Group allows you to do operations on a set of users, groups and well-knowns.
 resource "powerscale_user_group" "testUserGroup" {
-  # Required name for creating
+  # Required name for creating. It cannot be changed afterwards: OneFS cannot rename a group, so a new
+  # name fails the plan. To use another name, delete this resource and create a new one.
   name = "testUserGroupResourceSample"
 
   # Optional query_force. If true, skip validation checks when creating user group. The force option is required for user group ID changes.

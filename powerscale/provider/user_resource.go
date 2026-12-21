@@ -49,6 +49,18 @@ var (
 	_ resource.ResourceWithImportState = &UserResource{}
 )
 
+// userRenameDetail explains why a name change fails the plan: OneFS cannot rename a user, and
+// deleting it to create it under the new name would be a new user with a new SID and UID.
+const userRenameDetail = "OneFS cannot rename a user, so changing name is not allowed. Deleting the user and " +
+	"creating it under the new name would make a new user with a new SID and UID: its files, ACLs, group memberships and roles would not " +
+	"follow it. To use another name: remove this resource (delete its block and apply, or terraform destroy " +
+	"-target), then create a powerscale_user with the new name and the required configuration (set uid to keep the same UID)."
+
+// userRenameNote documents the restriction in the resource description.
+const userRenameNote = " Renaming is not supported: OneFS cannot rename a user. Changing name fails the plan; to use " +
+	"another name, delete this resource and create a new powerscale_user with the required configuration. The new " +
+	"user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over."
+
 // NewUserResource creates a new resource.
 func NewUserResource() resource.Resource {
 	return &UserResource{}
@@ -67,8 +79,8 @@ func (r *UserResource) Metadata(ctx context.Context, req resource.MetadataReques
 // Schema describes the resource arguments.
 func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.",
-		Description:         "This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.",
+		MarkdownDescription: "This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations." + userRenameNote,
+		Description:         "This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations." + userRenameNote,
 
 		Attributes: map[string]schema.Attribute{
 			"query_force": schema.BoolAttribute{
@@ -100,10 +112,10 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"name": schema.StringAttribute{
-				Description:         "Specifies a user name. Cannot be updated.",
-				MarkdownDescription: "Specifies a user name. Cannot be updated.",
+				Description:         "Specifies a user name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a user. To use another name, delete this resource and create a new user.",
+				MarkdownDescription: "Specifies a user name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a user. To use another name, delete this resource and create a new user.",
 				Required:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers:       []planmodifier.String{helper.RejectStringChange(userRenameDetail)},
 			},
 			"uid": schema.Int64Attribute{
 				Description:         "Specifies a numeric user identifier.",
