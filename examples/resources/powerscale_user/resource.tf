@@ -20,7 +20,9 @@ limitations under the License.
 
 # PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.
 resource "powerscale_user" "testUser" {
-  # Required name for creating
+  # Required name for creating. It cannot be changed afterwards: OneFS cannot rename a user, so a new
+  # name is rejected (the plan warns, the apply fails). To use another name, delete this resource and
+  # create a new one.
   name = "testUserResourceSample"
 
   # Optional query_force. If true, skip validation checks when creating user. The force option is required for user ID changes.
@@ -39,7 +41,8 @@ resource "powerscale_user" "testUser" {
   # uid      = 11000
   # password = "testPassword"
   # roles    = ["SystemAdmin"]
-  # enabled = false
+  # enabled defaults to false (unlike OneFS): an active account says so explicitly.
+  # enabled = true
   # unlock = false
   # email = "testTerraform@dell.com"
   # home_directory = "/ifs/home/testUserResourceSample"

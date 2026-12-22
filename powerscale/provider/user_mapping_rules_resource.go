@@ -59,11 +59,11 @@ func (r *UserMappingRulesResource) Schema(ctx context.Context, req resource.Sche
 		MarkdownDescription: "This resource is used to manage the User Mapping Rules entity of PowerScale Array. " +
 			"PowerScale User Mapping Rules combines user identities from different directory services into a single access token and then modifies it according to configured rules." +
 			"We can Create, Update and Delete the User Mapping Rules using this resource. We can also import an existing User Mapping Rules from PowerScale array. " +
-			"Note that, User Mapping Rules is the native functionality of PowerScale. When creating the resource, we actually load User Mapping Rules from PowerScale to the resource state. ",
+			"Note that, User Mapping Rules is the native functionality of PowerScale. When creating the resource, we actually load User Mapping Rules from PowerScale to the resource state. " + singletonDestroyNote,
 		Description: "This resource is used to manage the User Mapping Rules entity of PowerScale Array. " +
 			"PowerScale User Mapping Rules combines user identities from different directory services into a single access token and then modifies it according to configured rules." +
 			"We can Create, Update and Delete the User Mapping Rules using this resource. We can also import an existing User Mapping Rules from PowerScale array. " +
-			"Note that, User Mapping Rules is the native functionality of PowerScale. When creating the resource, we actually load User Mapping Rules from PowerScale to the resource state. ",
+			"Note that, User Mapping Rules is the native functionality of PowerScale. When creating the resource, we actually load User Mapping Rules from PowerScale to the resource state. " + singletonDestroyNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:         "User Mapping Rules ID.",

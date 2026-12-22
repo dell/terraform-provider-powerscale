@@ -19,12 +19,12 @@ linkTitle: "powerscale_user"
 page_title: "powerscale_user Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.
+  This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations. Renaming is not supported: OneFS cannot rename a user. Changing name is rejected (the plan warns, the apply fails without changing anything); to use another name, delete this resource and create a new powerscale_user with the required configuration. The new user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over.
 ---
 
 # powerscale_user (Resource)
 
-This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.
+This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations. Renaming is not supported: OneFS cannot rename a user. Changing name is rejected (the plan warns, the apply fails without changing anything); to use another name, delete this resource and create a new powerscale_user with the required configuration. The new user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over.
 
 
 ## Example Usage
@@ -52,7 +52,9 @@ limitations under the License.
 
 # PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.
 resource "powerscale_user" "testUser" {
-  # Required name for creating
+  # Required name for creating. It cannot be changed afterwards: OneFS cannot rename a user, so a new
+  # name is rejected (the plan warns, the apply fails). To use another name, delete this resource and
+  # create a new one.
   name = "testUserResourceSample"
 
   # Optional query_force. If true, skip validation checks when creating user. The force option is required for user ID changes.
@@ -71,7 +73,8 @@ resource "powerscale_user" "testUser" {
   # uid      = 11000
   # password = "testPassword"
   # roles    = ["SystemAdmin"]
-  # enabled = false
+  # enabled defaults to false (unlike OneFS): an active account says so explicitly.
+  # enabled = true
   # unlock = false
   # email = "testTerraform@dell.com"
   # home_directory = "/ifs/home/testUserResourceSample"
@@ -92,13 +95,13 @@ resource "powerscale_user" "testUser" {
 
 ### Required
 
-- `name` (String) Specifies a user name. Cannot be updated.
+- `name` (String) Specifies a user name. Cannot be updated: changing it is rejected (the plan warns and the apply fails without changing anything), as OneFS cannot rename a user. To use another name, delete this resource and create a new user.
 
 ### Optional
 
 - `domain` (String) Specifies the domain that the object is part of. Cannot be updated.
 - `email` (String) Specifies an email address.
-- `enabled` (Boolean) If true, the authenticated user is enabled.
+- `enabled` (Boolean) If true, the authenticated user is enabled. Defaults to `false`, unlike OneFS (which enables new users): an active account must say so with `enabled = true`.
 - `expiry` (Number) Specifies the Unix Epoch time at which the authenticated user will expire.
 - `gecos` (String) Specifies the GECOS value, which is usually the full name.
 - `home_directory` (String) Specifies a home directory for the user.

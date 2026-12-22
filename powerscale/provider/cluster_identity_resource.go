@@ -60,9 +60,9 @@ func (r *ClusterIdentityResource) Metadata(ctx context.Context, req resource.Met
 func (r *ClusterIdentityResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "This resource is used to manage the Cluster Identity settings of PowerScale Array. " +
-			"We can Create, Update and Delete the Cluster Identity using this resource. We can also import the existing Cluster Identity settings from PowerScale array.",
+			"We can Create, Update and Delete the Cluster Identity using this resource. We can also import the existing Cluster Identity settings from PowerScale array." + singletonDestroyNote,
 		Description: "This resource is used to manage the Cluster Identity settings of PowerScale Array. " +
-			"We can Create, Update and Delete the Cluster Identity using this resource. We can also import the existing Cluster Identity settings from PowerScale array.",
+			"We can Create, Update and Delete the Cluster Identity using this resource. We can also import the existing Cluster Identity settings from PowerScale array." + singletonDestroyNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:         "The id for this cluster.",
@@ -84,8 +84,8 @@ func (r *ClusterIdentityResource) Schema(ctx context.Context, req resource.Schem
 				Optional:            true,
 				Computed:            true,
 				Validators: []validator.String{
-					stringvalidator.LengthBetween(1, 255),
-					stringvalidator.RegexMatches(regexp.MustCompile(`^(?:\S.*\S|\S)$`), "must contain atleast one character and no leading or trailing spaces"),
+					stringvalidator.LengthAtMost(255),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^$|^(?:\S.*\S|\S)$`), "must be empty or have no leading or trailing spaces"),
 				},
 			},
 			"logon": schema.SingleNestedAttribute{
@@ -106,8 +106,8 @@ func (r *ClusterIdentityResource) Schema(ctx context.Context, req resource.Schem
 						Optional:            true,
 						Computed:            true,
 						Validators: []validator.String{
-							stringvalidator.LengthBetween(1, 255),
-							stringvalidator.RegexMatches(regexp.MustCompile(`^(?:\S.*\S|\S)$`), "must contain atleast one character and no leading or trailing spaces"),
+							stringvalidator.LengthAtMost(255),
+							stringvalidator.RegexMatches(regexp.MustCompile(`^$|^(?:\S.*\S|\S)$`), "must be empty or have no leading or trailing spaces"),
 						},
 					},
 				},

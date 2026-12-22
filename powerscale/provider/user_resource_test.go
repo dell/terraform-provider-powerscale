@@ -408,3 +408,59 @@ resource "powerscale_user" "test" {
 	roles = ["tfaccUserRole"]
   }
 `
+
+// TestAccUserResourceRenameRejected checks that renaming a user is rejected (the apply fails before
+// changing anything) and leaves the user untouched, and that destroying with the edited name works:
+// OneFS cannot rename a user, and a replacement would be a new account (new SID/UID).
+func TestAccUserResourceRenameRejected(t *testing.T) {
+	config := func(name string) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user" "rename" {
+	name     = "%s"
+	password = "Tfacc-Passw0rd!"
+}
+`, name)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config("tfaccUserRename")},
+			{
+				Config:      config("tfaccUserRenamed"),
+				ExpectError: regexp.MustCompile(`OneFS cannot rename a user`),
+			},
+			{
+				Config: config("tfaccUserRename"),
+				Check:  resource.TestCheckResourceAttr("powerscale_user.rename", "name", "tfaccUserRename"),
+			},
+			// Destroying with the edited name must work: the change is only rejected at apply time.
+			{
+				Config:  config("tfaccUserRenamed"),
+				Destroy: true,
+			},
+		},
+	})
+}
+
+// TestAccUserResourceConfiguredSID checks that a user can be created with a configured sid: the
+// schema requires the "SID:" prefix, which OneFS refuses on creation.
+func TestAccUserResourceConfiguredSID(t *testing.T) {
+	const sid = "SID:S-1-5-21-4077187308-910586671-2528345510-19981"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user" "sid" {
+	name     = "tfaccUserSID"
+	password = "Tfacc-Passw0rd!"
+	sid      = "%s"
+}
+`, sid),
+				Check: resource.TestCheckResourceAttr("powerscale_user.sid", "sid", sid),
+			},
+		},
+	})
+}

@@ -26,7 +26,6 @@ import (
 	"terraform-provider-powerscale/powerscale/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -63,11 +62,11 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 		MarkdownDescription: "This resource is used to manage the Cluster Owner Settings entity of PowerScale Array. " +
 			"PowerScale Cluster Owner Settings provide the ability to configure owner settings on the cluster." +
 			"We can Create, Update and Delete the Cluster Owner Settings using this resource. We can also import existing Cluster Owner Settings from PowerScale array. " +
-			"Note that, Cluster Owner Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Owner Settings from PowerScale to the resource state. ",
+			"Note that, Cluster Owner Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Owner Settings from PowerScale to the resource state. " + singletonDestroyNote,
 		Description: "This resource is used to manage the Cluster Owner Settings entity of PowerScale Array. " +
 			"PowerScale Cluster Owner Settings provide the ability to configure Owner settings on the cluster." +
 			"We can Create, Update and Delete the Cluster Owner Settings using this resource. We can also import existing Cluster Owner Settings from PowerScale array. " +
-			"Note that, Cluster Owner Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Owner Settings from PowerScale to the resource state. ",
+			"Note that, Cluster Owner Settings is the native functionality of PowerScale. When creating the resource, we actually load Cluster Owner Settings from PowerScale to the resource state. " + singletonDestroyNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:         "ID of the Cluster Owner Settings.",
@@ -79,18 +78,12 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				MarkdownDescription: "Company Name of the Cluster Owner Settings.",
 				Computed:            true,
 				Optional:            true,
-				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
-				},
 			},
 			"location": schema.StringAttribute{
 				Description:         "Location of the Cluster Owner Settings.",
 				MarkdownDescription: "Location of the Cluster Owner Settings.",
 				Computed:            true,
 				Optional:            true,
-				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
-				},
 			},
 			"primary_email": schema.StringAttribute{
 				Description:         "Primary Email of the Cluster Owner Settings.",
@@ -98,8 +91,7 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed:            true,
 				Optional:            true,
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`), "must be a valid email"),
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^$|^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`), "must be a valid email"),
 				},
 			},
 			"primary_name": schema.StringAttribute{
@@ -107,9 +99,6 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				MarkdownDescription: "Primary Name of the Cluster Owner Settings.",
 				Computed:            true,
 				Optional:            true,
-				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
-				},
 			},
 			"primary_phone1": schema.StringAttribute{
 				Description:         "Primary Phone of the Cluster Owner Settings.",
@@ -117,8 +106,7 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed:            true,
 				Optional:            true,
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(regexp.MustCompile(`^\+?[1-9]\d{0,2}[-\s.]?\(?\d{1,4}\)?[-\s.]?\d{1,4}[-\s.]?\d{1,9}$`), "must be a valid phone number"),
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^$|^\+?[1-9]\d{0,2}[-\s.]?\(?\d{1,4}\)?[-\s.]?\d{1,4}[-\s.]?\d{1,9}$`), "must be a valid phone number"),
 				},
 			},
 			"primary_phone2": schema.StringAttribute{
@@ -127,8 +115,7 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed:            true,
 				Optional:            true,
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(regexp.MustCompile(`^\+?[1-9]\d{0,2}[-\s.]?\(?\d{1,4}\)?[-\s.]?\d{1,4}[-\s.]?\d{1,9}$`), "must be a valid phone number"),
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^$|^\+?[1-9]\d{0,2}[-\s.]?\(?\d{1,4}\)?[-\s.]?\d{1,4}[-\s.]?\d{1,9}$`), "must be a valid phone number"),
 				},
 			},
 			"secondary_email": schema.StringAttribute{
@@ -137,8 +124,7 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed:            true,
 				Optional:            true,
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`), "must be a valid email"),
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^$|^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`), "must be a valid email"),
 				},
 			},
 			"secondary_name": schema.StringAttribute{
@@ -146,9 +132,6 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				MarkdownDescription: "Secondary Name of the Cluster Owner Settings.",
 				Computed:            true,
 				Optional:            true,
-				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
-				},
 			},
 			"secondary_phone1": schema.StringAttribute{
 				Description:         "Secondary Phone of the Cluster Owner Settings.",
@@ -156,8 +139,7 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed:            true,
 				Optional:            true,
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(regexp.MustCompile(`^\+?[1-9]\d{0,2}[-\s.]?\(?\d{1,4}\)?[-\s.]?\d{1,4}[-\s.]?\d{1,9}$`), "must be a valid phone number"),
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^$|^\+?[1-9]\d{0,2}[-\s.]?\(?\d{1,4}\)?[-\s.]?\d{1,4}[-\s.]?\d{1,9}$`), "must be a valid phone number"),
 				},
 			},
 			"secondary_phone2": schema.StringAttribute{
@@ -166,8 +148,7 @@ func (r *ClusterOwnerResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed:            true,
 				Optional:            true,
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(regexp.MustCompile(`^\+?[1-9]\d{0,2}[-\s.]?\(?\d{1,4}\)?[-\s.]?\d{1,4}[-\s.]?\d{1,9}$`), "must be a valid phone number"),
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^$|^\+?[1-9]\d{0,2}[-\s.]?\(?\d{1,4}\)?[-\s.]?\d{1,4}[-\s.]?\d{1,9}$`), "must be a valid phone number"),
 				},
 			},
 		},
@@ -193,28 +174,6 @@ func (r *ClusterOwnerResource) Configure(ctx context.Context, req resource.Confi
 	}
 
 	r.client = pscaleClient
-}
-
-// ValidateConfig validate config of the resource.
-func (r *ClusterOwnerResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	// Retrieve values from plan
-	var cfg models.ClusterOwner
-
-	diags := req.Config.Get(ctx, &cfg)
-
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if cfg.Company.IsNull() && cfg.Location.IsNull() && cfg.PrimaryEmail.IsNull() && cfg.PrimaryName.IsNull() && cfg.PrimaryPhone1.IsNull() && cfg.PrimaryPhone2.IsNull() && cfg.SecondaryEmail.IsNull() && cfg.SecondaryName.IsNull() && cfg.SecondaryPhone1.IsNull() && cfg.SecondaryPhone2.IsNull() {
-		resp.Diagnostics.AddAttributeError(
-			path.Root("company"),
-			"Please provide at least one of the following: company, location, primary_email, primary_name, primary_phone1, primary_phone2, secondary_email, secondary_name, secondary_phone1, secondary_phone2",
-			"",
-		)
-	}
-
 }
 
 // Create allocates the resource.

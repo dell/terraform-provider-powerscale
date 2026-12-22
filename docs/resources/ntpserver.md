@@ -69,11 +69,11 @@ resource "powerscale_ntpserver" "ntp_server_test" {
 
 ### Required
 
-- `name` (String) NTP server name.
+- `name` (String) NTP server name. Changing it replaces the server: OneFS cannot rename one.
 
 ### Optional
 
-- `key` (String) Key value from key_file that maps to this server.
+- `key` (String, Sensitive) Key value from key_file that maps to this server.
 
 ### Read-Only
 

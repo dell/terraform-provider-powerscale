@@ -28,8 +28,10 @@ import (
 	"terraform-provider-powerscale/powerscale/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -41,6 +43,18 @@ var (
 	_ resource.ResourceWithConfigure   = &UserGroupResource{}
 	_ resource.ResourceWithImportState = &UserGroupResource{}
 )
+
+// userGroupRenameDetail explains why a name change is rejected: OneFS cannot rename a group, and
+// deleting it to create it under the new name would be a new group with a new SID and GID.
+const userGroupRenameDetail = "OneFS cannot rename a group, so changing name is not allowed. Deleting the group and " +
+	"creating it under the new name would make a new group with a new SID and GID: its files, ACLs, members and roles would not " +
+	"follow it. To use another name: remove this resource (delete its block and apply, or terraform destroy " +
+	"-target), then create a powerscale_user_group with the new name and the required configuration (set gid to keep the same GID)."
+
+// userGroupRenameNote documents the restriction in the resource description.
+const userGroupRenameNote = " Renaming is not supported: OneFS cannot rename a group. Changing name is rejected (the plan warns, the apply fails without changing anything); to use " +
+	"another name, delete this resource and create a new powerscale_user_group with the required configuration. The new " +
+	"group gets a new SID and GID unless they are set, so its files, ACLs, members and roles do not carry over."
 
 // NewUserGroupResource creates a new resource.
 func NewUserGroupResource() resource.Resource {
@@ -60,8 +74,8 @@ func (r *UserGroupResource) Metadata(ctx context.Context, req resource.MetadataR
 // Schema describes the resource arguments.
 func (r *UserGroupResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "This resource is used to manage the User Group entity of PowerScale Array. We can Create, Update and Delete the User Group using this resource. We can also import an existing User Group from PowerScale array. PowerScale User Group allows you to do operations on a set of users, groups and well-knowns.",
-		Description:         "This resource is used to manage the User Group entity of PowerScale Array. We can Create, Update and Delete the User Group using this resource. We can also import an existing User Group from PowerScale array. PowerScale User Group allows you to do operations on a set of users, groups and well-knowns.",
+		MarkdownDescription: "This resource is used to manage the User Group entity of PowerScale Array. We can Create, Update and Delete the User Group using this resource. We can also import an existing User Group from PowerScale array. PowerScale User Group allows you to do operations on a set of users, groups and well-knowns." + userGroupRenameNote,
+		Description:         "This resource is used to manage the User Group entity of PowerScale Array. We can Create, Update and Delete the User Group using this resource. We can also import an existing User Group from PowerScale array. PowerScale User Group allows you to do operations on a set of users, groups and well-knowns." + userGroupRenameNote,
 		Attributes: map[string]schema.Attribute{
 			"query_force": schema.BoolAttribute{
 				Description:         "If true, skip validation checks when creating user group. Need to be true, when changing group GID.",
@@ -79,9 +93,10 @@ func (r *UserGroupResource) Schema(ctx context.Context, req resource.SchemaReque
 				Optional:            true,
 			},
 			"name": schema.StringAttribute{
-				Description:         "Specifies a user group name. Cannot be updated.",
-				MarkdownDescription: "Specifies a user group name. Cannot be updated.",
+				Description:         "Specifies a user group name. Cannot be updated: changing it is rejected (the plan warns and the apply fails without changing anything), as OneFS cannot rename a group. To use another name, delete this resource and create a new group.",
+				MarkdownDescription: "Specifies a user group name. Cannot be updated: changing it is rejected (the plan warns and the apply fails without changing anything), as OneFS cannot rename a group. To use another name, delete this resource and create a new group.",
 				Required:            true,
+				PlanModifiers:       []planmodifier.String{helper.WarnUnsupportedStringChange(userGroupRenameDetail)},
 			},
 			"gid": schema.Int64Attribute{
 				Description:         "Specifies a numeric user group identifier.",
@@ -254,6 +269,11 @@ func (r *UserGroupResource) Read(ctx context.Context, req resource.ReadRequest, 
 	groupName := plan.Name.ValueString()
 	result, err := helper.GetUserGroupWithZone(ctx, r.client, groupName, plan.QueryZone.ValueString())
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError(fmt.Sprintf("Error getting the User Group - %s", groupName), err.Error())
 		return
 	}
@@ -287,6 +307,13 @@ func (r *UserGroupResource) Update(ctx context.Context, req resource.UpdateReque
 	var state models.UserGroupResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// OneFS cannot rename it: reject the change before modifying anything (the plan already warned).
+	if !state.Name.Equal(plan.Name) {
+		resp.Diagnostics.AddAttributeError(path.Root("name"),
+			fmt.Sprintf("name cannot be changed from %s to %s", state.Name, plan.Name), userGroupRenameDetail)
 		return
 	}
 

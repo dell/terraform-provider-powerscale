@@ -41,6 +41,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -478,4 +479,41 @@ func loadEnvFile(path string) (map[string]string, error) {
 	}
 
 	return envMap, nil
+}
+
+// testAccSessionClient returns a PAPI client using session authentication, which every
+// OneFS release accepts (basic authentication is disabled by default since OneFS 9.x).
+// Tests use it to change objects outside Terraform.
+func testAccSessionClient(t *testing.T) *client.Client {
+	t.Helper()
+	c, err := client.NewClient(powerscaleEndpoint, powerscaleInsecure, powerscaleUsername, powerscalePassword,
+		client.SessionAuthType, 2000)
+	if err != nil {
+		t.Fatalf("cannot create PAPI client: %v", err)
+	}
+	return c
+}
+
+// importNoDriftSteps creates the resources of config, then imports res with an import block and the
+// id returned by importID: the testing framework fails unless the import plans no change, i.e. the
+// import stores what a configuration leaving the Optional attributes out does (null, not the empty
+// values OneFS answers).
+func importNoDriftSteps(config, res string, importID resource.ImportStateIdFunc) []resource.TestStep {
+	return []resource.TestStep{
+		{Config: config},
+		{
+			Config:            config,
+			ResourceName:      res,
+			ImportState:       true,
+			ImportStateKind:   resource.ImportBlockWithID,
+			ImportStateIdFunc: importID,
+		},
+	}
+}
+
+// importIDFromState returns the id of res in the state, as the import id.
+func importIDFromState(res string) resource.ImportStateIdFunc {
+	return func(s *terraform.State) (string, error) {
+		return s.RootModule().Resources[res].Primary.ID, nil
+	}
 }

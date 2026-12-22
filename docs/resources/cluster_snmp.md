@@ -19,12 +19,12 @@ linkTitle: "powerscale_cluster_snmp"
 page_title: "powerscale_cluster_snmp Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the Cluster SNMP settings of PowerScale Array. We can Create, Update and Delete the Cluster SNMP using this resource. We can also import the existing Cluster SNMP settings from PowerScale array.
+  This resource is used to manage the Cluster SNMP settings of PowerScale Array. We can Create, Update and Delete the Cluster SNMP using this resource. We can also import the existing Cluster SNMP settings from PowerScale array. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 ---
 
 # powerscale_cluster_snmp (Resource)
 
-This resource is used to manage the Cluster SNMP settings of PowerScale Array. We can Create, Update and Delete the Cluster SNMP using this resource. We can also import the existing Cluster SNMP settings from PowerScale array.
+This resource is used to manage the Cluster SNMP settings of PowerScale Array. We can Create, Update and Delete the Cluster SNMP using this resource. We can also import the existing Cluster SNMP settings from PowerScale array. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 
 
 ## Example Usage
@@ -78,9 +78,9 @@ resource "powerscale_cluster_snmp" "example_snmp_settings" {
 
 ### Optional
 
-- `read_only_community` (String) The read-only community string for the Cluster SNMP.
-- `snmp_v1_v2c_access` (Boolean) The SNMPv1/v2c access for the Cluster SNMP. Also requires `read_only_community`.
-- `snmp_v3_access` (Boolean) The SNMPv3 access for the Cluster SNMP. Also requires snmp_v3_password.
+- `read_only_community` (String, Sensitive) The read-only community string for the Cluster SNMP.
+- `snmp_v1_v2c_access` (Boolean) The SNMPv1/v2c access for the Cluster SNMP. When true, also requires `read_only_community`.
+- `snmp_v3_access` (Boolean) The SNMPv3 access for the Cluster SNMP. When true, also requires `snmp_v3_password`.
 - `snmp_v3_auth_protocol` (String) The SNMPv3 authentication protocol for the Cluster SNMP. Accepted values are `MD5`and `SHA`.
 - `snmp_v3_password` (String, Sensitive) The SNMPv3 authentication password for the Cluster SNMP.
 - `snmp_v3_priv_password` (String, Sensitive) The SNMPv3 privacy protocol password for the Cluster SNMP.

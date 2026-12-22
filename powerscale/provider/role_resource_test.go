@@ -522,3 +522,17 @@ resource "powerscale_role" "role_test" {
 	]
 }
 `, roleName, roleDescription)
+
+// TestAccRoleResourceImportNoDrift checks that importing a role plans no change when the configuration leaves its
+// Optional attributes out (the import must store null, not the empty values OneFS answers).
+func TestAccRoleResourceImportNoDrift(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: importNoDriftSteps(ProviderConfig+`
+resource "powerscale_role" "r" {
+	name = "tfaccImportNoDrift"
+}
+`, "powerscale_role.r", importIDFromState("powerscale_role.r")),
+	})
+}

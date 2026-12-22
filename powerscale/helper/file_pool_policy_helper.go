@@ -76,9 +76,30 @@ func UpdateFilePoolPolicyImportState(ctx context.Context, policyModel *models.Fi
 		return
 	}
 	policyModel.Actions = actions
+	// actions and the criteria fields below are Optional only. OneFS answers [] and false/"" when they
+	// are not set: import null instead, as in a configuration that leaves them out, so that an import
+	// plans no change. A configuration that sets them to these values explicitly re-applies them once.
+	if len(actions) == 0 {
+		policyModel.Actions = nil
+	}
 	pattern, err := parseFileMatchPattern(ctx, policyResponse.FileMatchingPattern)
 	if err != nil {
 		return err
+	}
+	for i := 0; pattern != nil && i < len(pattern.OrCriteria); i++ {
+		for j := range pattern.OrCriteria[i].AndCriteria {
+			c := &pattern.OrCriteria[i].AndCriteria[j]
+			for _, b := range []*types.Bool{&c.AttributeExists, &c.BeginsWith, &c.CaseSensitive, &c.UseRelativeTime} {
+				if !b.IsNull() && !b.ValueBool() {
+					*b = types.BoolNull()
+				}
+			}
+			for _, s := range []*types.String{&c.Field, &c.Units, &c.Operator} {
+				if !s.IsNull() && s.ValueString() == "" {
+					*s = types.StringNull()
+				}
+			}
+		}
 	}
 	policyModel.FileMatchingPattern = pattern
 	return

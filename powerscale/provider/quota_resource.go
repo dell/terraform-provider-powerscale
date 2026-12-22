@@ -635,6 +635,11 @@ func (r *QuotaResource) Read(ctx context.Context, request resource.ReadRequest, 
 	})
 	quotaResponse, err := helper.GetQuota(ctx, r.client, quotaID, zone)
 	if err != nil {
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+			response.State.RemoveResource(ctx)
+			return
+		}
 		errStr := constants.ReadQuotaErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		response.Diagnostics.AddError("Error reading quota ",
@@ -723,9 +728,13 @@ func (r QuotaResource) ImportState(ctx context.Context, request resource.ImportS
 	tflog.Debug(ctx, "updating read quota state", map[string]interface{}{
 		"QuotaResponse": quotaResponse,
 	})
-	quotaState := r.model(quotaResponse.Quotas[0], models.QuotaResource{
-		Zone: types.StringValue(zoneName),
-	})
+	// zone is Optional only: without a zone in the import ID it stays null, as in a configuration
+	// that leaves it out (an empty string would plan "" -> null after every import).
+	zone := types.StringNull()
+	if zoneName != "" {
+		zone = types.StringValue(zoneName)
+	}
+	quotaState := r.model(quotaResponse.Quotas[0], models.QuotaResource{Zone: zone})
 	response.Diagnostics.Append(response.State.Set(ctx, quotaState)...)
 	tflog.Info(ctx, "importing quota completed")
 }

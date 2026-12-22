@@ -31,6 +31,8 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
@@ -59,27 +61,26 @@ func (r *ClusterTimeResource) Metadata(ctx context.Context, req resource.Metadat
 // Schema describes the resource arguments.
 func (r *ClusterTimeResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "This resource is used to manage the Cluster Time settings of PowerScale Array. We can Create, Update and Delete the Cluster Time using this resource. We can also import an existing Cluster Time from PowerScale array.",
-		Description:         "This resource is used to manage the Cluster Time settings of PowerScale Array. We can Create, Update and Delete the Cluster Time using this resource. We can also import an existing Cluster Time from PowerScale array.",
+		MarkdownDescription: "This resource is used to manage the Cluster Time settings of PowerScale Array. We can Create, Update and Delete the Cluster Time using this resource. We can also import an existing Cluster Time from PowerScale array." + singletonDestroyNote,
+		Description:         "This resource is used to manage the Cluster Time settings of PowerScale Array. We can Create, Update and Delete the Cluster Time using this resource. We can also import an existing Cluster Time from PowerScale array." + singletonDestroyNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:         "ID of the Cluster Time Settings.",
 				MarkdownDescription: "ID of the Cluster Time Settings.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"date": schema.StringAttribute{
-				Description:         "Date of the Cluster Time Settings, Please follow format MM/dd/yyyy",
-				MarkdownDescription: "Date of the Cluster Time Settings, Please follow format MM/dd/yyyy",
-				Computed:            true,
+				Description:         "Date of the Cluster Time Settings, Please follow format MM/dd/yyyy. Set together with time, in the cluster time zone. Sent to the cluster only when date or time changes in the configuration (never re-sent on other changes, the clock keeps running); not read back.",
+				MarkdownDescription: "Date of the Cluster Time Settings, Please follow format MM/dd/yyyy. Set together with time, in the cluster time zone. Sent to the cluster only when date or time changes in the configuration (never re-sent on other changes, the clock keeps running); not read back.",
 				Optional:            true,
 				Validators: []validator.String{
 					stringvalidator.RegexMatches(regexp.MustCompile(`^([0-1][0-9])\/([0-3][0-9]|[0-9])\/[0-9]{4}$`), "Invalid date format. Please follow the format MM/dd/yyyy"),
 				},
 			},
 			"time": schema.StringAttribute{
-				Description:         "Time of the Cluster Time Settings, Please follow format HH:mm",
-				MarkdownDescription: "Time of the Cluster Time Settings, Please follow format HH:mm",
-				Computed:            true,
+				Description:         "Time of the Cluster Time Settings, Please follow format HH:mm. Set together with date, in the cluster time zone. Sent to the cluster only when date or time changes in the configuration (never re-sent on other changes, the clock keeps running); not read back.",
+				MarkdownDescription: "Time of the Cluster Time Settings, Please follow format HH:mm. Set together with date, in the cluster time zone. Sent to the cluster only when date or time changes in the configuration (never re-sent on other changes, the clock keeps running); not read back.",
 				Optional:            true,
 				Validators: []validator.String{
 					stringvalidator.RegexMatches(regexp.MustCompile(`^([0-2][0-9]):([0-5][0-9])$`), "Invalid time format. Please follow the format HH:mm"),
@@ -161,7 +162,7 @@ func (r *ClusterTimeResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
-	state, diags := helper.ManageClusterTime(ctx, r.client, plan)
+	state, diags := helper.ManageClusterTime(ctx, r.client, plan, true)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -205,7 +206,13 @@ func (r *ClusterTimeResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
-	state, diags := helper.ManageClusterTime(ctx, r.client, plan)
+	var prior models.ClusterTime
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	sendDateTime := !plan.Date.Equal(prior.Date) || !plan.Time.Equal(prior.Time)
+	state, diags := helper.ManageClusterTime(ctx, r.client, plan, sendDateTime)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return

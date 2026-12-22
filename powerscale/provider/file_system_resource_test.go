@@ -781,3 +781,20 @@ resource "powerscale_filesystem" "file_system_test" {
 	}
   }
 `
+
+// TestAccFileSystemResourceImportNoDrift checks that importing a filesystem plans no change when the configuration leaves its
+// Optional attributes out (the import must store null, not the empty values OneFS answers).
+func TestAccFileSystemResourceImportNoDrift(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: importNoDriftSteps(ProviderConfig+`
+resource "powerscale_filesystem" "fs" {
+	directory_path = "/ifs/data"
+	name           = "tfaccImportNoDrift"
+	group = { id = "GID:0", name = "wheel", type = "group" }
+	owner = { id = "UID:0", name = "root", type = "user" }
+}
+`, "powerscale_filesystem.fs", importIDFromState("powerscale_filesystem.fs")),
+	})
+}

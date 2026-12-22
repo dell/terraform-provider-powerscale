@@ -19,6 +19,7 @@ import (
 	"fmt"
 	. "github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
 	"regexp"
@@ -153,9 +154,15 @@ func TestAccNtpServerResourceErrorUpdate(t *testing.T) {
 				},
 				ExpectError: regexp.MustCompile("mock error"),
 			},
+			// OneFS cannot rename an NTP server: a new name replaces it
 			{
-				Config:      ProviderConfig + NtpServerUpdatePreCheckConfig,
-				ExpectError: regexp.MustCompile(".*Should not provide parameters for creating*."),
+				Config: ProviderConfig + NtpServerUpdatePreCheckConfig,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("powerscale_ntpserver.ntp_server_test", plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("powerscale_ntpserver.ntp_server_test", "name", "updated-"+ntpServerName),
 			},
 		},
 	})
@@ -231,7 +238,7 @@ func TestAccNtpServerResourceErrorReadState(t *testing.T) {
 	})
 }
 
-var ntpServerName = "ntp_server_at_test"
+var ntpServerName = "ntp-server-at-test.example.com"
 var ntpServerKey = "ntp_server_key"
 
 var NtpServerResourceConfig = fmt.Sprintf(`
@@ -260,4 +267,35 @@ resource "powerscale_ntpserver" "ntp_server_test" {
 	name = "%s"
 	key = "%s"
 }
-`, ntpServerName+"_updated", ntpServerKey)
+`, "updated-"+ntpServerName, ntpServerKey)
+
+// TestAccNtpServerResourceDeletedOutsideTerraform checks that an object deleted outside Terraform
+// is planned for creation again instead of failing the refresh with a 404 error.
+func TestAccNtpServerResourceDeletedOutsideTerraform(t *testing.T) {
+	name := "regression404.ntp.test"
+	config := ProviderConfig + fmt.Sprintf(`
+resource "powerscale_ntpserver" "gone" {
+	name = "%s"
+}
+`, name)
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config},
+			{
+				PreConfig: func() {
+					if err := helper.DeleteNtpServer(context.Background(), testAccSessionClient(t), name); err != nil {
+						t.Fatalf("cannot delete the NTP server outside Terraform: %v", err)
+					}
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("powerscale_ntpserver.gone", plancheck.ResourceActionCreate),
+					},
+				},
+			},
+		},
+	})
+}
