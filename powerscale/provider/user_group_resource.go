@@ -28,6 +28,7 @@ import (
 	"terraform-provider-powerscale/powerscale/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -43,7 +44,7 @@ var (
 	_ resource.ResourceWithImportState = &UserGroupResource{}
 )
 
-// userGroupRenameDetail explains why a name change fails the plan: OneFS cannot rename a group, and
+// userGroupRenameDetail explains why a name change is rejected: OneFS cannot rename a group, and
 // deleting it to create it under the new name would be a new group with a new SID and GID.
 const userGroupRenameDetail = "OneFS cannot rename a group, so changing name is not allowed. Deleting the group and " +
 	"creating it under the new name would make a new group with a new SID and GID: its files, ACLs, members and roles would not " +
@@ -51,7 +52,7 @@ const userGroupRenameDetail = "OneFS cannot rename a group, so changing name is 
 	"-target), then create a powerscale_user_group with the new name and the required configuration (set gid to keep the same GID)."
 
 // userGroupRenameNote documents the restriction in the resource description.
-const userGroupRenameNote = " Renaming is not supported: OneFS cannot rename a group. Changing name fails the plan; to use " +
+const userGroupRenameNote = " Renaming is not supported: OneFS cannot rename a group. Changing name is rejected (the plan warns, the apply fails without changing anything); to use " +
 	"another name, delete this resource and create a new powerscale_user_group with the required configuration. The new " +
 	"group gets a new SID and GID unless they are set, so its files, ACLs, members and roles do not carry over."
 
@@ -92,10 +93,10 @@ func (r *UserGroupResource) Schema(ctx context.Context, req resource.SchemaReque
 				Optional:            true,
 			},
 			"name": schema.StringAttribute{
-				Description:         "Specifies a user group name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a group. To use another name, delete this resource and create a new group.",
-				MarkdownDescription: "Specifies a user group name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a group. To use another name, delete this resource and create a new group.",
+				Description:         "Specifies a user group name. Cannot be updated: changing it is rejected (the plan warns and the apply fails without changing anything), as OneFS cannot rename a group. To use another name, delete this resource and create a new group.",
+				MarkdownDescription: "Specifies a user group name. Cannot be updated: changing it is rejected (the plan warns and the apply fails without changing anything), as OneFS cannot rename a group. To use another name, delete this resource and create a new group.",
 				Required:            true,
-				PlanModifiers:       []planmodifier.String{helper.RejectStringChange(userGroupRenameDetail)},
+				PlanModifiers:       []planmodifier.String{helper.WarnUnsupportedStringChange(userGroupRenameDetail)},
 			},
 			"gid": schema.Int64Attribute{
 				Description:         "Specifies a numeric user group identifier.",
@@ -306,6 +307,13 @@ func (r *UserGroupResource) Update(ctx context.Context, req resource.UpdateReque
 	var state models.UserGroupResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// OneFS cannot rename it: reject the change before modifying anything (the plan already warned).
+	if !state.Name.Equal(plan.Name) {
+		resp.Diagnostics.AddAttributeError(path.Root("name"),
+			fmt.Sprintf("name cannot be changed from %s to %s", state.Name, plan.Name), userGroupRenameDetail)
 		return
 	}
 

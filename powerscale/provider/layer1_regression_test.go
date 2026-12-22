@@ -74,8 +74,9 @@ resource "powerscale_ntpserver" "gone" {
 	})
 }
 
-// TestAccUserResourceRenameRejected checks that renaming a user fails at plan time and leaves the
-// user untouched: OneFS cannot rename a user, and a replacement would be a new account (new SID/UID).
+// TestAccUserResourceRenameRejected checks that renaming a user is rejected (the apply fails before
+// changing anything) and leaves the user untouched, and that destroying with the edited name works:
+// OneFS cannot rename a user, and a replacement would be a new account (new SID/UID).
 func TestAccUserResourceRenameRejected(t *testing.T) {
 	config := func(name string) string {
 		return ProviderConfig + fmt.Sprintf(`
@@ -97,6 +98,11 @@ resource "powerscale_user" "rename" {
 			{
 				Config: config("tfaccUserRename"),
 				Check:  resource.TestCheckResourceAttr("powerscale_user.rename", "name", "tfaccUserRename"),
+			},
+			// Destroying with the edited name must work: the change is only rejected at apply time.
+			{
+				Config:  config("tfaccUserRenamed"),
+				Destroy: true,
 			},
 		},
 	})
@@ -123,6 +129,11 @@ resource "powerscale_user_group" "rename" {
 			{
 				Config: config("tfaccGroupRename"),
 				Check:  resource.TestCheckResourceAttr("powerscale_user_group.rename", "name", "tfaccGroupRename"),
+			},
+			// Destroying with the edited name must work: the change is only rejected at apply time.
+			{
+				Config:  config("tfaccGroupRenamed"),
+				Destroy: true,
 			},
 		},
 	})

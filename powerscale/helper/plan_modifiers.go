@@ -82,34 +82,36 @@ func (m useStringStateUnlessChanged) PlanModifyString(ctx context.Context, req p
 	}
 }
 
-// RejectStringChange fails the plan when the attribute of an existing object changes. It is meant
-// for values OneFS cannot update where replacing the object is not a safe substitute (a renamed
-// user would be a new account with a new SID and UID), so the practitioner must delete and create
-// the object explicitly. detail explains why and how.
-func RejectStringChange(detail string) planmodifier.String {
-	return rejectStringChange{detail: detail}
+// WarnUnsupportedStringChange warns at plan time that the attribute of an existing object cannot be
+// changed: the Update of the resource rejects the change before modifying anything. It is meant for
+// values OneFS cannot update where replacing the object is not a safe substitute (a renamed user
+// would be a new account with a new SID and UID). It warns instead of failing the plan because
+// Terraform also plans the current configuration before a destroy, and an error there would block
+// destroying a resource whose configuration was edited. detail explains why and what to do.
+func WarnUnsupportedStringChange(detail string) planmodifier.String {
+	return warnUnsupportedStringChange{detail: detail}
 }
 
-type rejectStringChange struct {
+type warnUnsupportedStringChange struct {
 	detail string
 }
 
-func (m rejectStringChange) Description(_ context.Context) string {
-	return "Fails the plan when the value of an existing object changes: " + m.detail
+func (m warnUnsupportedStringChange) Description(_ context.Context) string {
+	return "Warns that the value of an existing object cannot be changed (the apply rejects it): " + m.detail
 }
 
-func (m rejectStringChange) MarkdownDescription(ctx context.Context) string {
+func (m warnUnsupportedStringChange) MarkdownDescription(ctx context.Context) string {
 	return m.Description(ctx)
 }
 
-func (m rejectStringChange) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+func (m warnUnsupportedStringChange) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
 	// Creation, destruction and values only known at apply time are not changes of an existing object.
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() || req.StateValue.IsNull() || req.PlanValue.IsUnknown() ||
 		req.PlanValue.Equal(req.StateValue) {
 		return
 	}
-	resp.Diagnostics.AddAttributeError(req.Path,
-		fmt.Sprintf("%s cannot be changed from %s to %s", req.Path, req.StateValue, req.PlanValue), m.detail)
+	resp.Diagnostics.AddAttributeWarning(req.Path,
+		fmt.Sprintf("%s cannot be changed from %s to %s: the apply will fail", req.Path, req.StateValue, req.PlanValue), m.detail)
 }
 
 // sourceUnchanged reports whether the string attribute at source is not configured, or configured

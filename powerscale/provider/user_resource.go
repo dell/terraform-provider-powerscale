@@ -49,7 +49,7 @@ var (
 	_ resource.ResourceWithImportState = &UserResource{}
 )
 
-// userRenameDetail explains why a name change fails the plan: OneFS cannot rename a user, and
+// userRenameDetail explains why a name change is rejected: OneFS cannot rename a user, and
 // deleting it to create it under the new name would be a new user with a new SID and UID.
 const userRenameDetail = "OneFS cannot rename a user, so changing name is not allowed. Deleting the user and " +
 	"creating it under the new name would make a new user with a new SID and UID: its files, ACLs, group memberships and roles would not " +
@@ -57,7 +57,7 @@ const userRenameDetail = "OneFS cannot rename a user, so changing name is not al
 	"-target), then create a powerscale_user with the new name and the required configuration (set uid to keep the same UID)."
 
 // userRenameNote documents the restriction in the resource description.
-const userRenameNote = " Renaming is not supported: OneFS cannot rename a user. Changing name fails the plan; to use " +
+const userRenameNote = " Renaming is not supported: OneFS cannot rename a user. Changing name is rejected (the plan warns, the apply fails without changing anything); to use " +
 	"another name, delete this resource and create a new powerscale_user with the required configuration. The new " +
 	"user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over."
 
@@ -112,10 +112,10 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"name": schema.StringAttribute{
-				Description:         "Specifies a user name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a user. To use another name, delete this resource and create a new user.",
-				MarkdownDescription: "Specifies a user name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a user. To use another name, delete this resource and create a new user.",
+				Description:         "Specifies a user name. Cannot be updated: changing it is rejected (the plan warns and the apply fails without changing anything), as OneFS cannot rename a user. To use another name, delete this resource and create a new user.",
+				MarkdownDescription: "Specifies a user name. Cannot be updated: changing it is rejected (the plan warns and the apply fails without changing anything), as OneFS cannot rename a user. To use another name, delete this resource and create a new user.",
 				Required:            true,
-				PlanModifiers:       []planmodifier.String{helper.RejectStringChange(userRenameDetail)},
+				PlanModifiers:       []planmodifier.String{helper.WarnUnsupportedStringChange(userRenameDetail)},
 			},
 			"uid": schema.Int64Attribute{
 				Description:         "Specifies a numeric user identifier.",
@@ -468,6 +468,13 @@ func (r *UserResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	var state models.UserResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// OneFS cannot rename it: reject the change before modifying anything (the plan already warned).
+	if !state.Name.Equal(plan.Name) {
+		resp.Diagnostics.AddAttributeError(path.Root("name"),
+			fmt.Sprintf("name cannot be changed from %s to %s", state.Name, plan.Name), userRenameDetail)
 		return
 	}
 

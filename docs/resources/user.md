@@ -19,12 +19,12 @@ linkTitle: "powerscale_user"
 page_title: "powerscale_user Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations. Renaming is not supported: OneFS cannot rename a user. Changing name fails the plan; to use another name, delete this resource and create a new powerscale_user with the required configuration. The new user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over.
+  This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations. Renaming is not supported: OneFS cannot rename a user. Changing name is rejected (the plan warns, the apply fails without changing anything); to use another name, delete this resource and create a new powerscale_user with the required configuration. The new user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over.
 ---
 
 # powerscale_user (Resource)
 
-This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations. Renaming is not supported: OneFS cannot rename a user. Changing name fails the plan; to use another name, delete this resource and create a new powerscale_user with the required configuration. The new user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over.
+This resource is used to manage the User entity of PowerScale Array. We can Create, Update and Delete the User using this resource. We can also import an existing User from PowerScale array. PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations. Renaming is not supported: OneFS cannot rename a user. Changing name is rejected (the plan warns, the apply fails without changing anything); to use another name, delete this resource and create a new powerscale_user with the required configuration. The new user gets a new SID and UID unless they are set, so its files, ACLs, group memberships and roles do not carry over.
 
 
 ## Example Usage
@@ -53,7 +53,8 @@ limitations under the License.
 # PowerScale User allows you to authenticate through a local authentication provider. Remote users are restricted to read-only operations.
 resource "powerscale_user" "testUser" {
   # Required name for creating. It cannot be changed afterwards: OneFS cannot rename a user, so a new
-  # name fails the plan. To use another name, delete this resource and create a new one.
+  # name is rejected (the plan warns, the apply fails). To use another name, delete this resource and
+  # create a new one.
   name = "testUserResourceSample"
 
   # Optional query_force. If true, skip validation checks when creating user. The force option is required for user ID changes.
@@ -94,7 +95,7 @@ resource "powerscale_user" "testUser" {
 
 ### Required
 
-- `name` (String) Specifies a user name. Cannot be updated: changing it fails the plan, as OneFS cannot rename a user. To use another name, delete this resource and create a new user.
+- `name` (String) Specifies a user name. Cannot be updated: changing it is rejected (the plan warns and the apply fails without changing anything), as OneFS cannot rename a user. To use another name, delete this resource and create a new user.
 
 ### Optional
 
