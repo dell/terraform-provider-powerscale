@@ -425,3 +425,22 @@ resource "powerscale_smb_share" "share_test" {
 	zone = "System2"
 }
 `, shareName, shareName)
+
+// TestAccSmbShareResourceImportNoDrift checks that importing an SMB share plans no change when the configuration leaves its
+// Optional attributes out (the import must store null, not the empty values OneFS answers).
+func TestAccSmbShareResourceImportNoDrift(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: importNoDriftSteps(ProviderConfig+`
+resource "powerscale_smb_share" "s" {
+	name = "tfaccImportNoDrift"
+	path = "/ifs/data"
+	permissions = [{
+		permission = "read", permission_type = "allow"
+		trustee = { id = "SID:S-1-1-0", name = "Everyone", type = "wellknown" }
+	}]
+}
+`, "powerscale_smb_share.s", importIDFromState("powerscale_smb_share.s")),
+	})
+}

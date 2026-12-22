@@ -268,3 +268,34 @@ resource "powerscale_ntpserver" "ntp_server_test" {
 	key = "%s"
 }
 `, "updated-"+ntpServerName, ntpServerKey)
+
+// TestAccNtpServerResourceDeletedOutsideTerraform checks that an object deleted outside Terraform
+// is planned for creation again instead of failing the refresh with a 404 error.
+func TestAccNtpServerResourceDeletedOutsideTerraform(t *testing.T) {
+	name := "regression404.ntp.test"
+	config := ProviderConfig + fmt.Sprintf(`
+resource "powerscale_ntpserver" "gone" {
+	name = "%s"
+}
+`, name)
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config},
+			{
+				PreConfig: func() {
+					if err := helper.DeleteNtpServer(context.Background(), testAccSessionClient(t), name); err != nil {
+						t.Fatalf("cannot delete the NTP server outside Terraform: %v", err)
+					}
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("powerscale_ntpserver.gone", plancheck.ResourceActionCreate),
+					},
+				},
+			},
+		},
+	})
+}

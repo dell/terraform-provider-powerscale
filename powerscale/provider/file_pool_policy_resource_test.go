@@ -853,3 +853,20 @@ resource "powerscale_filepool_policy" "policy_test" {
 	]
   }
 `
+
+// TestAccFilePoolPolicyResourceImportNoDrift checks that importing a file pool policy plans no change when the configuration leaves its
+// Optional attributes out (the import must store null, not the empty values OneFS answers).
+func TestAccFilePoolPolicyResourceImportNoDrift(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: importNoDriftSteps(ProviderConfig+`
+resource "powerscale_filepool_policy" "fp" {
+	name = "tfaccImportNoDrift"
+	file_matching_pattern = {
+		or_criteria = [{ and_criteria = [{ operator = "==", type = "name", value = "tfacc*" }] }]
+	}
+}
+`, "powerscale_filepool_policy.fp", importIDFromState("powerscale_filepool_policy.fp")),
+	})
+}

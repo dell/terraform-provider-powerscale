@@ -480,3 +480,57 @@ resource "powerscale_user_group" "test" {
     roles = ["invalidRole"]
   }
 `
+
+// TestAccUserGroupResourceRenameRejected checks that renaming a user group is rejected (the apply
+// fails before changing anything) and leaves the group untouched, and that destroying with the edited
+// name works: OneFS cannot rename a group, and a replacement would be a new group (new SID/GID).
+func TestAccUserGroupResourceRenameRejected(t *testing.T) {
+	config := func(name string) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user_group" "rename" {
+	name = "%s"
+}
+`, name)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config("tfaccGroupRename")},
+			{
+				Config:      config("tfaccGroupRenamed"),
+				ExpectError: regexp.MustCompile(`OneFS cannot rename a group`),
+			},
+			{
+				Config: config("tfaccGroupRename"),
+				Check:  resource.TestCheckResourceAttr("powerscale_user_group.rename", "name", "tfaccGroupRename"),
+			},
+			// Destroying with the edited name must work: the change is only rejected at apply time.
+			{
+				Config:  config("tfaccGroupRenamed"),
+				Destroy: true,
+			},
+		},
+	})
+}
+
+// TestAccUserGroupResourceConfiguredSID checks that a user group can be created with a configured
+// sid: the schema requires the "SID:" prefix, which OneFS refuses on creation.
+func TestAccUserGroupResourceConfiguredSID(t *testing.T) {
+	const sid = "SID:S-1-5-21-4077187308-910586671-2528345510-19982"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user_group" "sid" {
+	name = "tfaccGroupSID"
+	sid  = "%s"
+}
+`, sid),
+				Check: resource.TestCheckResourceAttr("powerscale_user_group.sid", "sid", sid),
+			},
+		},
+	})
+}

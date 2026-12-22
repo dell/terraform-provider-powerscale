@@ -524,3 +524,27 @@ resource "powerscale_quota" "quota_test" {
 	thresholds_on = "applogicalsize"
 }
 `
+
+// TestAccQuotaResourceImportNoDrift checks that importing a quota plans no change when the configuration leaves its
+// Optional attributes out (the import must store null, not the empty values OneFS answers).
+func TestAccQuotaResourceImportNoDrift(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: importNoDriftSteps(ProviderConfig+`
+resource "powerscale_filesystem" "fs" {
+	directory_path = "/ifs/data"
+	name           = "tfaccImportNoDrift"
+	group = { id = "GID:0", name = "wheel", type = "group" }
+	owner = { id = "UID:0", name = "root", type = "user" }
+}
+
+resource "powerscale_quota" "q" {
+	path              = "/ifs/data/tfaccImportNoDrift"
+	type              = "directory"
+	include_snapshots = false
+	depends_on        = [powerscale_filesystem.fs]
+}
+`, "powerscale_quota.q", importIDFromState("powerscale_quota.q")),
+	})
+}
